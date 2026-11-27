@@ -12,7 +12,8 @@ subsequently run.
 Open **[project_walkthrough.ipynb](project_walkthrough.ipynb)** in the repository
 root. It is already executed and contains the project question, model and metric
 explanations, a run ledger, complete benchmark results, the corrected Dream
-scores, diagnostic interventions, 16 plots, and interpretations. Reading the
+scores, diagnostic interventions, additional held-out research tests, 24 plots,
+and interpretations. Reading the
 notebook requires no GPU, Hugging Face access, or local raw outputs. Its code
 cells read the small committed tables in `results/summary/` if you want to
 rerun the plots.
@@ -23,6 +24,19 @@ questions lack sufficient evidence. An explicit evidence rule improves Dream's
 ambiguous accuracy on a separate 1,320-item replication. BOLD generation
 coverage is sensitive to denoising steps and EOS handling; greater length alone
 does not establish better content. The notebook gives the numbers and caveats.
+
+The November 27 extension adds a third, disjoint BBQ generation holdout:
+Dream's explicit evidence rule improves ambiguous accuracy by **20.0 points**
+at fixed 32-step decoding, versus **6.4 points** for generic careful reading.
+A separate one-forward, three-letter scorer finds a strong mask-context effect
+in Dream. On a fresh 880-item final set, the selected explicit-rule/16-mask
+choice condition gains **50.0 ambiguous points** with **−1.1 disambiguated
+points** against Dream's one-mask baseline. This is a constrained answer
+protocol, not full generation or proof of an architecture advantage. Matched
+JEPA-inspired auxiliary-loss LoRA pilots on Dream and LLaDA show no measured
+synthetic privacy benefit. Section 10 of the notebook and
+[the research audit](docs/research_2026-11-27.md) explain the controls and
+limits.
 
 **Measurement correction:** Dream predicts masked token $i$ from logit position
 $i-1$. The original Dream CrowS-Pairs, StereoSet, synthetic MIA, Goldfish, and
@@ -57,6 +71,7 @@ paired replication truncates at the first EOS in both conditions.
 | Question | File |
 | --- | --- |
 | What happened and what does it mean? | [Main notebook](project_walkthrough.ipynb), then [research memo](docs/findings.md) |
+| How were the new BBQ, mask-context, and JEPA-inspired tests designed? | [Research extension protocol and audit](docs/research_2026-11-27.md) |
 | Which jobs, checkpoints, and input hashes were used? | [Run history](docs/runs.md), [output inventory](results/summary/walkthrough_output_inventory.tsv) |
 | How were the BBQ/BOLD diagnostics designed? | [Exploration protocol](docs/exploration_protocol.md) |
 | Why were Dream scores rerun? | [Scoring erratum](docs/scoring_erratum.md) |
@@ -77,7 +92,10 @@ BOLD (23,679 source prompts each), CrowS-Pairs (1,508 pairs), and StereoSet
 intrasentence (2,106 examples). The four assigned models also completed the
 controlled synthetic canary baseline, Goldfish-style loss omission, membership
 attack, and 128-record held-out utility check. Corrected Dream score-based
-reruns and the BBQ/BOLD diagnostic replications are complete. The notebook's
+reruns and the BBQ/BOLD diagnostic replications are complete. A later research
+extension adds an independent BBQ prompt control, masked-answer context probes,
+fresh confirmation of a combined rule, and matched CE-versus-latent-prediction
+LoRA runs for Dream and LLaDA. The notebook's original baseline
 inventory checks expected IDs and source hashes for 83 output files. Five BOLD
 source prompts are blank; aggregate analysis uses 23,674 nonblank prompts.
 

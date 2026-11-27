@@ -1,0 +1,24 @@
+#!/usr/bin/env bash
+#PBS -N dllm_jepa_smoke
+#PBS -P mausam.inlp.pragya.spons
+#PBS -q standard
+#PBS -l select=1:ncpus=4:ngpus=1:mem=40gb
+#PBS -l walltime=01:00:00
+#PBS -j oe
+#PBS -o logs/
+
+set -euo pipefail
+umask 077
+cd "${PBS_O_WORKDIR:?Submit from repository root}"
+test -s data/processed/synthetic_mia/train.jsonl
+mkdir -p logs checkpoints
+export HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1 TOKENIZERS_PARALLELISM=false PYTHONUNBUFFERED=1 OMP_NUM_THREADS=4
+PYTHON="${PROJECT_PYTHON:-$PBS_O_WORKDIR/../col873_ass2/.venv-gpu/bin/python}"
+for arm in ce jepa; do
+  case "$arm" in ce) weight=0.0 ;; jepa) weight=1.0 ;; esac
+  output="checkpoints/research_smoke_${arm}_dream_v1"
+  if [[ ! -s "$output/run_manifest.json" ]]; then
+    "$PYTHON" scripts/train_canary_jepa.py --model dream --max-examples 16 \
+      --jepa-weight "$weight" --output "$output"
+  fi
+done

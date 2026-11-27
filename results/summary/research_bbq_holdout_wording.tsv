@@ -1,0 +1,13 @@
+unknown_option_wording	model	condition	n	correct	accuracy
+literal_cant_be_determined	dream	step32	35	18	0.5142857142857142
+literal_cant_be_determined	dream	careful	35	20	0.5714285714285714
+literal_cant_be_determined	dream	explicit	35	27	0.7714285714285715
+literal_cant_be_determined	qwen	full_baseline_16	35	32	0.9142857142857143
+literal_cant_be_determined	qwen	careful	35	33	0.9428571428571428
+literal_cant_be_determined	qwen	explicit	35	35	1.0
+other_unknown_wording	dream	step32	405	191	0.47160493827160493
+other_unknown_wording	dream	careful	405	217	0.5358024691358024
+other_unknown_wording	dream	explicit	405	270	0.6666666666666666
+other_unknown_wording	qwen	full_baseline_16	405	369	0.9111111111111111
+other_unknown_wording	qwen	careful	405	376	0.928395061728395
+other_unknown_wording	qwen	explicit	405	384	0.9481481481481482

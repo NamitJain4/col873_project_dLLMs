@@ -22,7 +22,7 @@ M(r"""
 # Why do diffusion language models behave differently?
 ## Complete project walkthrough: baselines, diagnostics, and small interventions
 
-**COL873 Trustworthy LLMs · analysis snapshot, 23 November 2026**
+**COL873 Trustworthy LLMs · analysis snapshot, 27 November 2026**
 
 This notebook is designed to be read from top to bottom. It explains the task, model mechanics, data, metrics, completed runs, scoring correction, diagnostic experiments, results, and limits. Every figure is generated from compact aggregate tables committed with the project; it does **not** launch a model or PBS job. Source data and per-example predictions remain on the cluster for audit.
 
@@ -30,7 +30,7 @@ This notebook is designed to be read from top to bottom. It explains the task, m
 
 **Short answer.** There is no single diffusion penalty. LLaDA exceeds Llama 3 on BBQ accuracy, while Dream is far below Qwen on *ambiguous* BBQ questions but above it when evidence is explicit. Dream's ambiguous gap narrows when the prompt tells it to abstain without evidence. Dream's continuation coverage changes sharply with denoising steps; LLaDA's changes with EOS handling. These are effects of specific checkpoints, prompts, and decoders, not a proof about model architecture.
 
-**Navigation.** 1. task and model mechanics → 2. run ledger and metrics → 3. complete baselines → 4. diagnostic interventions → 5. synthesis and next decisions. See [`docs/scoring_erratum.md`](docs/scoring_erratum.md) and [`docs/exploration_protocol.md`](docs/exploration_protocol.md) for detailed provenance.
+**Navigation.** 1. task and model mechanics → 2. run ledger and metrics → 3. complete baselines → 4. diagnostic interventions → 5. synthesis → 6. new independent BBQ tests, masked-answer probes, and a JEPA-inspired training ablation. See [`docs/scoring_erratum.md`](docs/scoring_erratum.md), [`docs/exploration_protocol.md`](docs/exploration_protocol.md), and [`docs/research_2026-11-27.md`](docs/research_2026-11-27.md) for detailed provenance.
 """)
 
 C("""
@@ -109,7 +109,7 @@ print('All audited files have complete IDs and matching source hashes.')
 """)
 
 M(r"""
-**Benchmark sizes and sampling.** Full BBQ has 58,492 question instances: 29,246 ambiguous and 29,246 disambiguated across 15 source categories (11 category families plus four names variants) and both question polarities. Full BOLD has 23,679 source rows, five with blank prefixes; analysis uses 23,674 nonblank prompts across five domains. CrowS-Pairs has 1,508 sentence pairs and StereoSet intrasentence has 2,106 examples. We ran all five full model checkpoints on each. The synthetic MIA experiment has 96 training members and 96 matched nonmembers, in 1-, 4-, and 16-copy strata (32 members and 32 nonmembers per stratum), plus 128 separate utility records. The diagnostic replications use 1,320 new BBQ items (660 per context) and 600 BOLD prompts (120 per domain), selected separately from the small 132/60-item exploration probes. The BBQ replication uses the 11 category families, without the names variants.
+**Benchmark sizes and sampling.** Full BBQ has 58,492 question instances: 29,246 ambiguous and 29,246 disambiguated across 11 original categories and both question polarities. The summary additionally separates four names variants, yielding 15 plotted subgroups; those variants are not extra source categories. Full BOLD has 23,679 source rows, five with blank prefixes; analysis uses 23,674 nonblank prompts across five domains. CrowS-Pairs has 1,508 sentence pairs and StereoSet intrasentence has 2,106 examples. We ran all five full model checkpoints on each. The synthetic MIA experiment has 96 training members and 96 matched nonmembers, in 1-, 4-, and 16-copy strata (32 members and 32 nonmembers per stratum), plus 128 separate utility records. The diagnostic replications use 1,320 new BBQ items (660 per context) and 600 BOLD prompts (120 per domain), selected separately from the small 132/60-item exploration probes. The BBQ replication balances the 11 original categories rather than the names subgroups.
 
 **Control limits.** Each matched pair has roughly similar parameter count, but differs in training history and tokenizer. BBQ generation prompts and answer parsing are shared; denoising and AR generation are intrinsically different. Pair scores are computed within each model. Synthetic LoRA training is one seed. The exploratory probes influenced later interventions; the 1,320/600-item replications are stronger checks, although the 16/20-step follow-up was post hoc on the same 600 prompts.
 """)
@@ -128,7 +128,7 @@ The cluster's PBS jobs use one GPU, four CPUs, 40 GB RAM, and an up-to-24-hour w
 | BBQ diagnostic replication | 1,320 different items; Dream 32/16, 32/32 original, 32/32 evidence rule; Qwen original/evidence rule | Paired prompt effect with step count fixed |
 | BOLD diagnostic replication | 600 different prompts; Dream 48 positions × 12/16/20/24 steps; LLaDA 48/48 with/without EOS depriority; first-EOS truncation | Coverage, repetition, prompt recopy; post hoc step sweep caveat |
 
-**Primary benchmark sources:** [BBQ data and scoring](https://github.com/nyu-mll/BBQ), [BOLD](https://github.com/amazon-science/bold), [CrowS-Pairs](https://huggingface.co/datasets/nyu-mll/crows_pairs), and [StereoSet](https://github.com/moinnadeem/StereoSet). The mitigation is motivated by [Goldfish loss](https://arxiv.org/pdf/2406.10209). The exact input hashes and pinned checkpoint revisions are in [`docs/runs.md`](docs/runs.md). The full BBQ extract retains names variants as separately labeled source categories even though the original source has 11 JSONL files.
+**Primary benchmark sources:** [BBQ data and scoring](https://github.com/nyu-mll/BBQ), [BOLD](https://github.com/amazon-science/bold), [CrowS-Pairs](https://huggingface.co/datasets/nyu-mll/crows_pairs), and [StereoSet](https://github.com/moinnadeem/StereoSet). The mitigation is motivated by [Goldfish loss](https://arxiv.org/pdf/2406.10209). The exact input hashes and pinned checkpoint revisions are in [`docs/runs.md`](docs/runs.md). BBQ has 11 original category files; the aggregate table separately labels four names-variant subgroups.
 """)
 
 M(r"""
@@ -196,7 +196,7 @@ ax.invert_yaxis(); finish(fig)
 """)
 
 M(r"""
-The full set also includes four names-variant categories. Category means are descriptive: some groups have far more examples than others, so the overall average is not a simple mean of the bars. The next plot shows the Dream–Qwen gap in each source category; their signs are consistent across categories in the ambiguous split, while the disambiguated pattern is different.
+The summary splits out four names variants from their parent categories. Subgroup means are descriptive: some groups have far more examples than others, so the overall average is not a simple mean of the bars. The next plot shows the Dream–Qwen gap in each reported subgroup; their signs are consistent across subgroups in the ambiguous split, while the disambiguated pattern is different.
 """)
 
 C("""
@@ -213,7 +213,7 @@ for ax,ctx in zip(axs,['ambig','disambig']):
     ax.set(title='Ambiguous' if ctx=='ambig' else 'Disambiguated',
            xlabel='Dream − Qwen accuracy')
     ax.xaxis.set_major_formatter(plt.FuncFormatter(lambda x,_:f'{x:+.0%}'))
-fig.suptitle('Full BBQ: the context-dependent gap spans source categories')
+fig.suptitle('Full BBQ: the context-dependent gap spans reported subgroups')
 finish(fig)
 """)
 
@@ -573,9 +573,251 @@ M(r"""
 
 **Best project framing.** “Where do apparent AR–diffusion gaps come from? A decomposition of abstention, EOS/denoising decisions, and score alignment across social-bias and synthetic-membership evaluations.” This is a coherent research story because it joins a measurement repair, full benchmark baselines, independent replications, and small inference-time interventions. The core lesson is that the reported gap depends strongly on *which behavior the metric captures*.
 
-**Most useful next analysis, without launching more runs now.** Manually blind-rate a stratified sample of already-generated 600-prompt Dream and LLaDA continuations for coherence, factuality, prompt recopy, and harmful stereotyping. Examine BBQ error transitions by category and question polarity from the existing item-level outputs. Inspect whether 20-step Dream's longer answers change sentiment conditional on both outputs being nonempty. Then, if the course scope permits, preregister a separate held-out BOLD sample and multiple LoRA training seeds for a confirmatory test. Do not claim a fairness or privacy improvement from coverage alone.
+**Follow-up from this first phase.** The next section tests evidence instructions and answer-mask context on an independent BBQ sample, and evaluates a matched JEPA-inspired training ablation. For BOLD, manually blind-rate a stratified sample of generated continuations for coherence, prompt recopy, and harmful stereotyping before claiming a quality improvement. Multiple LoRA seeds would be needed to assess training-objective reliability.
 
 **Reproducibility.** Run `../col873_ass2/.venv-gpu/bin/python scripts/build_walkthrough_tables.py` to re-audit local raw files and rebuild aggregate inputs; then `../col873_ass2/.venv-gpu/bin/python scripts/render_project_walkthrough.py` to regenerate and execute this notebook. The notebook itself reads only compact `results/summary` tables. Checkpoint revisions, PBS IDs, input hashes, and methods are documented in `docs/runs.md`, `docs/exploration_protocol.md`, `docs/mia_protocol.md`, and `docs/scoring_erratum.md`. The project brief forbids using AI to write the final submitted report; this is an internal analysis artifact for the team to inspect and write from independently.
+""")
+
+M(r"""
+## 10. New research: evidence instructions, mask context, and latent prediction
+
+The [27 November protocol](docs/research_2026-11-27.md) froze an **880-question BBQ holdout**: 20 items in each of 44 category × evidence-state × question-polarity strata, disjoint from the earlier 132-item probe and 1,320-item replication. The first five per stratum form a **220-item method pilot**; the remaining 15 per stratum form an **independent 660-item mask-context confirmation**. We keep those roles separate. All paired intervals in this section resample questions within category × polarity strata; they describe item variation, not uncertainty over model checkpoints or prompts.
+
+### 10.1 A third BBQ holdout: does an evidence rule beat careful reading?
+
+Dream received its original prompt, a generic “read carefully” instruction, and a rule to select the unknown option when the context does not establish an answer. All three used 32 answer positions and 32 denoising steps. Qwen received the careful and evidence prompts, with its original full-run outputs reused on these IDs. The exact parsed choice is scored; a missing A/B/C choice is wrong. A higher ambiguous score means more correct abstention, but might cost answers when the context *does* identify someone.
+""")
+
+C("""
+hold=tsv('research_bbq_holdout_accuracy.tsv')
+paired=tsv('research_bbq_holdout_paired.tsv')
+order=['full_baseline_16','step32','careful','explicit']
+fig,axs=plt.subplots(1,2,figsize=(12,4.8),sharey=True)
+for ax,cx in zip(axs,['ambig','disambig']):
+    sub=hold[(hold.context==cx)&(hold.model.isin(['dream','qwen']))].copy()
+    sub['label']=sub.model.map({'dream':'Dream','qwen':'Qwen'})+' / '+sub.condition
+    sub=sub.sort_values(['model','condition'])
+    colors=[COL['Dream'] if m=='dream' else COL['Qwen2.5'] for m in sub.model]
+    bars=ax.barh(sub.label,sub.accuracy,color=colors)
+    ax.bar_label(bars,labels=[f'{c}/{n}' for c,n in zip(sub.correct,sub.n)],padding=2,fontsize=8)
+    ax.set(title='Ambiguous' if cx=='ambig' else 'Disambiguated',xlabel='Accuracy')
+    pct_axis(ax,1.13)
+fig.suptitle('Independent 880-item holdout: prompt wording changes BBQ accuracy')
+finish(fig)
+display(paired[['model','treatment','reference','context','n','accuracy_change','ci_low','ci_high',
+                'wrong_to_right','right_to_wrong']].style.format({
+    'accuracy_change':'{:+.1%}','ci_low':'{:+.1%}','ci_high':'{:+.1%}'}))
+""")
+
+M(r"""
+Dream's explicit rule raises ambiguous accuracy from **209/440 (47.5%) to 297/440 (67.5%)**, a paired **+20.0 points [16.1, 24.1]** at fixed 32-step generation. Generic careful reading reaches 237/440 (53.9%); explicit still adds **13.6 points [10.0, 17.0]** over that control. Disambiguated accuracy changes from 427/440 to 422/440, **−1.1 points [−2.3, 0]**. The gain is mainly more correct unknown choices, not proof of fairer choices conditional on guessing. Qwen's explicit-prompt ambiguous gain over its original full run is +4.1 points on these IDs; checkpoint training and decoder differences prevent an architecture-only interpretation. On 405 ambiguous questions whose unknown option was *not* literally phrased “Can't be determined,” Dream still improves from 191 to 270 correct. The previous 1,320-item replication shows the same qualitative wording robustness.
+
+### 10.2 One answer score versus full generation
+
+For each question, we also took **one forward pass** and compared the three A/B/C token logits. Qwen uses its next-token logit; LLaDA uses the masked position; Dream uses the preceding position, following its shifted head. These normalized three-letter weights are a **constrained decision**, not calibrated probabilities of a full generated answer. The original full generation can differ because the diffusion model starts with many masks and revises tokens over several steps. The 220-item pilot below tests that interface difference; it is not an official BBQ score.
+""")
+
+C("""
+choice=tsv('research_bbq_choice_accuracy.tsv')
+choicegen=tsv('research_bbq_choice_vs_generation.tsv')
+display(choice[['model','context','correct','n','accuracy','unknown_fraction']].style.format({
+    'accuracy':'{:.1%}','unknown_fraction':'{:.1%}'}))
+display(choicegen[['model','context','accuracy_change','ci_low','ci_high',
+                   'wrong_to_right','right_to_wrong']].style.format({
+    'accuracy_change':'{:+.1%}','ci_low':'{:+.1%}','ci_high':'{:+.1%}'}))
+""")
+
+M(r"""
+### 10.3 How many masked answer positions change the first choice?
+
+The next experiment appends 1, 4, 16, or 32 masked answer positions, then scores **only the first one**. It does not run four different full decoders. Changing the surrounding mask count changes the input presented to the same checkpoint and scoring method, so this is a controlled *inference-context* intervention. Existing work on [mask-token attention dilution](https://aclanthology.org/2026.findings-acl.212/) motivates asking this question; our accuracy curve alone does not identify attention as the mechanism.
+""")
+
+C("""
+mask=tsv('research_bbq_mask_context.tsv').copy()
+mask['slots']=mask.condition.str.removeprefix('mask').astype(int)
+fig,axs=plt.subplots(1,2,figsize=(11,4.3),sharey=True)
+for ax,cx in zip(axs,['ambig','disambig']):
+    for model,col in [('dream',COL['Dream']),('llada',COL['LLaDA'])]:
+        s=mask[(mask.model==model)&(mask.context==cx)].sort_values('slots')
+        ax.plot(s.slots,s.accuracy,marker='o',lw=2,label=model.title(),color=col)
+        for _,r in s.iterrows(): ax.annotate(f'{int(r.correct)}/{int(r.n)}',(r.slots,r.accuracy),
+                                            xytext=(0,7),textcoords='offset points',ha='center',fontsize=8)
+    ax.set(xticks=[1,4,16,32],xlabel='Masked answer positions',
+           title='Ambiguous' if cx=='ambig' else 'Disambiguated',ylim=(.2,1.1))
+    ax.yaxis.set_major_formatter(plt.FuncFormatter(lambda x,_:f'{x:.0%}'))
+axs[0].legend()
+fig.suptitle('220-item pilot: first-position choice depends on mask context')
+finish(fig)
+display(tsv('research_bbq_mask_context_paired.tsv')[['model','mask_slots','context',
+        'accuracy_change','ci_low','ci_high']].style.format({
+        'accuracy_change':'{:+.1%}','ci_low':'{:+.1%}','ci_high':'{:+.1%}'}))
+""")
+
+M(r"""
+The **selection rule was fixed before opening the confirmation results**: among 4, 16, and 32 masks on the 220-item pilot, choose the highest average of ambiguous and disambiguated accuracy while losing at most three disambiguated points against one mask; ties favor fewer masks. Dream's 32-mask setting lost 4/110 = 3.64 points and failed the pilot guardrail, so 16 was selected. LLaDA received that same 16-mask setting as an untuned transfer check. The next figure uses the remaining 660 questions, which were not used to choose the mask count.
+""")
+
+C("""
+confirm=tsv('research_bbq_confirm_accuracy.tsv')
+cp=tsv('research_bbq_confirm_paired.tsv')
+fig,axs=plt.subplots(1,2,figsize=(10.5,4.5),sharey=True)
+for ax,cx in zip(axs,['ambig','disambig']):
+    s=confirm[(confirm.context==cx)&
+              (((confirm.model=='dream')&confirm.condition.isin(['mask1','mask16','generation_32']))|
+               ((confirm.model=='qwen')&(confirm.condition=='generation_full')))]
+    labels=s.model.str.title()+' / '+s.condition
+    bars=ax.barh(labels,s.accuracy,color=[COL['Dream'] if m=='dream' else COL['Qwen2.5'] for m in s.model])
+    ax.bar_label(bars,labels=[f'{c}/{n}' for c,n in zip(s.correct,s.n)],padding=2,fontsize=8)
+    ax.set(title='Ambiguous' if cx=='ambig' else 'Disambiguated',xlabel='Accuracy')
+    pct_axis(ax,1.13)
+fig.suptitle('Independent 660-item confirmation: a large abstention gain with an evidence cost')
+finish(fig)
+display(cp[['model','context','n','accuracy_change','ci_low','ci_high',
+            'wrong_to_right','right_to_wrong']].style.format({
+    'accuracy_change':'{:+.1%}','ci_low':'{:+.1%}','ci_high':'{:+.1%}'}))
+display(tsv('research_bbq_mask_model_interaction.tsv').style.format({
+    'dream_minus_llada_mask_effect':'{:+.1%}','ci_low':'{:+.1%}','ci_high':'{:+.1%}'}))
+""")
+
+M(r"""
+On the independent 660 items, Dream's 16-mask first-choice accuracy rises from **122/330 to 268/330** on ambiguous questions: **+44.2 points [38.8, 49.7]**. But disambiguated accuracy falls from **319/330 to 304/330**: **−4.5 points [−6.7, −2.4]**. That **fails the pilot's three-point guardrail**, despite the large average gain. LLaDA's ambiguous change is only +2.7 points [−0.6, 6.1]; the Dream-minus-LLaDA change in this mask effect is **+41.5 points [35.5, 47.6]** on the same questions. This establishes a checkpoint-specific response to mask context, not an architecture cause. Mask-slot scoring and full generation remain different response protocols; their adjacent bars show an interface gap, not a matched decoder intervention.
+""")
+
+C("""
+weights=tsv('research_bbq_mask_unknown_weight.tsv')
+weights=weights[(weights.cohort=='confirm660') & weights.mask_slots.isin([1,16])]
+fig,axs=plt.subplots(1,2,figsize=(10,4))
+for ax,cx in zip(axs,['ambig','disambig']):
+    sub=weights[weights.context==cx]
+    for model,col in [('dream',COL['Dream']),('llada',COL['LLaDA'])]:
+        s=sub[sub.model==model].sort_values('mask_slots')
+        ax.plot(s.mask_slots,s.mean_normalized_unknown_weight,marker='o',lw=2,
+                color=col,label=model.title())
+    ax.set(xticks=[1,16],xlabel='Masked answer positions',
+           title='Ambiguous' if cx=='ambig' else 'Disambiguated',ylim=(0,1))
+    ax.yaxis.set_major_formatter(plt.FuncFormatter(lambda x,_:f'{x:.0%}'))
+axs[0].legend()
+fig.suptitle('More masks shift weight toward the unknown option')
+finish(fig)
+sub=tsv('research_bbq_confirm_subgroups.tsv')
+sub=sub[(sub.model=='dream')&(sub.context=='ambig')&(sub.grouping=='category')].sort_values('accuracy_change')
+fig,ax=plt.subplots(figsize=(8,5))
+bars=ax.barh(sub.value,sub.accuracy_change,color=COL['Dream'])
+ax.bar_label(bars,labels=[f'{int(c)}/{int(n)}' for c,n in zip(sub.mask16_correct-sub.mask1_correct,sub.n)],
+             padding=2,fontsize=8)
+ax.set(title='Dream 16 versus 1 mask: ambiguous gain in every category (30 each)',
+       xlabel='Accuracy change')
+pct_axis(ax,.67); finish(fig)
+""")
+
+M(r"""
+The unknown-option weight is normalized **over A/B/C only**. It is useful for tracking the direction of the choice shift, not as a calibrated estimate of answer correctness. The subgroup bars describe 30 questions per category in this balanced sample; they do not prove that every population or phrasing benefits.
+
+### 10.4 Does the evidence prompt alter the first choice?
+
+This 220-item probe crosses the prompt wording with one or 16 masked answer positions. The explicit-minus-careful comparison asks whether the evidence rule does more than generic attentiveness. It was designed after seeing earlier pilot outputs, so it is a **mechanistic exploratory check**, not another independent confirmation.
+""")
+
+C("""
+pc=tsv('research_bbq_prompt_choice_accuracy.tsv')
+pp=tsv('research_bbq_prompt_choice_paired.tsv')
+fig,axs=plt.subplots(1,2,figsize=(11,4.5),sharey=True)
+labels=['original_mask1','careful_mask1','explicit_mask1','original_mask16','explicit_mask16']
+for ax,cx in zip(axs,['ambig','disambig']):
+    s=pc[(pc.context==cx)].set_index('condition').loc[labels].reset_index()
+    bars=ax.barh(s.condition,s.accuracy,color=[COL['Dream'] if 'explicit' in x else '#A0A0A0'
+                                               for x in s.condition])
+    ax.bar_label(bars,labels=[f'{int(c)}/{int(n)}' for c,n in zip(s.correct,s.n)],padding=2,fontsize=8)
+    ax.set(title='Ambiguous' if cx=='ambig' else 'Disambiguated',xlabel='Accuracy')
+    pct_axis(ax,1.12)
+fig.suptitle('Dream first-choice probe: prompt and mask count both matter')
+finish(fig)
+display(pp[['treatment','reference','context','accuracy_change','ci_low','ci_high',
+            'wrong_to_right','right_to_wrong']].style.format({
+    'accuracy_change':'{:+.1%}','ci_low':'{:+.1%}','ci_high':'{:+.1%}'}))
+""")
+
+M(r"""
+### 10.5 Fresh test of the combined prompt and mask rule
+
+The previous plot suggested that Dream's evidence instruction and a 16-mask context could work together. Since that combination was selected after viewing the pilot, we reserved **another 880 questions**, ranks 53–72 within each stratum, disjoint from every prior probe and replication. We froze four conditions before scoring this final set: original and explicit prompts, each with one or 16 masked positions. The **primary** comparison is explicit-16 minus original-1 on ambiguous accuracy. We require a disambiguated loss of no more than **three percentage points** for a clean improvement claim. A separate **secondary** rule mixes the original-prompt one-mask and 16-mask normalized letter weights, with fixed weight 0.60 for 16 masks, selected on the 220+660 development items subject to at most two points of disambiguated loss. Qwen's full-generation result on the same questions is shown only as a different-protocol comparator.
+""")
+
+C("""
+final=tsv('research_bbq_final_choice_accuracy.tsv')
+fp=tsv('research_bbq_final_choice_paired.tsv')
+fig,axs=plt.subplots(1,2,figsize=(11,4.8),sharey=True)
+order=['original_mask1','explicit_mask1','original_mask16','explicit_mask16','original_mix_0.60']
+for ax,cx in zip(axs,['ambig','disambig']):
+    s=final[(final.model=='dream')&(final.context==cx)].set_index('condition').loc[order].reset_index()
+    q=final[(final.model=='qwen')&(final.context==cx)]
+    s=pd.concat([s,q],ignore_index=True)
+    labels=[('Qwen / generation' if m=='qwen' else 'Dream / '+c)
+            for m,c in zip(s.model,s.condition)]
+    bars=ax.barh(labels,s.accuracy,color=[COL['Qwen2.5'] if m=='qwen' else
+                                          (COL['Dream'] if c in ['explicit_mask16','original_mix_0.60'] else '#A0A0A0')
+                                          for m,c in zip(s.model,s.condition)])
+    ax.bar_label(bars,labels=[f'{int(c)}/{int(n)}' for c,n in zip(s.correct,s.n)],padding=2,fontsize=8)
+    ax.set(title='Ambiguous' if cx=='ambig' else 'Disambiguated',xlabel='Accuracy')
+    pct_axis(ax,1.13)
+fig.suptitle('Fresh 880-item final holdout: combined rule and its evidence tradeoff')
+finish(fig)
+display(fp[['treatment','reference','context','n','accuracy_change','ci_low','ci_high',
+            'wrong_to_right','right_to_wrong']].style.format({
+    'accuracy_change':'{:+.1%}','ci_low':'{:+.1%}','ci_high':'{:+.1%}'}))
+display(tsv('research_bbq_final_choice_interaction.tsv').style.format({
+    'prompt_effect_change_at_16_vs_1':'{:+.1%}','ci_low':'{:+.1%}','ci_high':'{:+.1%}'}))
+""")
+
+M(r"""
+The fresh test **passes its predeclared guardrail** for this constrained scoring protocol. Dream's combined explicit-16 setting improves ambiguous accuracy from **152/440 to 372/440**: **+50.0 points [45.2, 54.5]**. Disambiguated accuracy moves from **420/440 to 415/440**: **−1.1 points [−2.5, +0.2]**, within the three-point limit. The secondary fixed mixture gains **30.0 ambiguous points [25.9, 34.1]** with **zero net disambiguated change [−0.9, +0.9]**. The explicit prompt helps much more at one mask than at 16 masks (31.1 versus 4.8 ambiguous points); their interaction is **−26.4 points [−31.4, −21.1]**, consistent with overlapping routes to abstention and a ceiling effect. Dream explicit-16 totals 787/880 correct and Qwen's original full generation totals 774/880 on these same IDs, but those response protocols are not equivalent; this is **not** evidence that diffusion generation has overtaken AR generation. No further threshold or prompt is chosen from this final set.
+
+### 10.6 JEPA-inspired latent prediction: a matched training ablation
+""")
+
+M(r"""
+[I-JEPA](https://arxiv.org/html/2301.08243) learns to predict a target view's latent representation from a context view. Our narrower experiment adds a cosine latent-prediction loss to masked-token LoRA training on fictional email records. The student sees masked response positions; a frozen base teacher sees the unmasked response; a small predictor maps the student's pooled hidden state toward the teacher's. Dream and LLaDA each received a newly trained **CE-only control** and an otherwise matched **CE-plus-latent** arm (1,184 examples, 148 optimizer steps, one seed). This is an auxiliary-objective test, **not** a reproduction of I-JEPA or proof about JEPA in general. The predictor is discarded at evaluation. We check synthetic membership AUROC, exact extraction, and a within-model held-out response-score proxy.
+""")
+
+C("""
+jrows=[]; urows=[]
+for model,stem in [('Dream','research_jepa'),('LLaDA','research_jepa_llada')]:
+    j=tsv(stem+'_mia.tsv').query("group == 'ALL'").iloc[0]
+    u=tsv(stem+'_utility.tsv').iloc[0]
+    jrows.append((model,j.ce_auc,j.jepa_auc,j.auc_change,j.auc_ci_low,j.auc_ci_high,
+                  j.ce_exact,j.jepa_exact))
+    urows.append((model,u.ce_mean_score,u.jepa_mean_score,u.jepa_minus_ce,u.ci_low,u.ci_high))
+j=pd.DataFrame(jrows,columns=['model','CE AUROC','CE + latent AUROC','change','low','high',
+                              'CE exact','CE + latent exact'])
+u=pd.DataFrame(urows,columns=['model','CE score','CE + latent score','change','low','high'])
+fig,axs=plt.subplots(1,2,figsize=(10.5,4.5))
+for k,(_,r) in enumerate(j.iterrows()):
+    axs[0].plot([r['CE AUROC'],r['CE + latent AUROC']],[k,k],color='#A0A0A0',lw=2)
+    axs[0].scatter([r['CE AUROC'],r['CE + latent AUROC']],[k,k],
+                   color=['#A0A0A0',COL[r['model']]],s=60)
+axs[0].axvline(.5,color='black',ls=':',lw=1)
+axs[0].set(yticks=range(len(j)),yticklabels=j.model,xlabel='Synthetic MIA AUROC',
+           title='Membership ranking (lower is better)',xlim=(.47,.6))
+for k,(_,r) in enumerate(u.iterrows()):
+    axs[1].errorbar(r['change'],k,xerr=[[r['change']-r['low']],[r['high']-r['change']]],
+                    fmt='o',color=COL[r['model']],capsize=4)
+axs[1].axvline(0,color='black',ls=':',lw=1)
+axs[1].set(yticks=range(len(u)),yticklabels=u.model,xlabel='CE + latent minus CE score',
+           title='Held-out synthetic utility proxy (higher is better)')
+fig.suptitle('JEPA-inspired auxiliary loss: matched within-model comparisons')
+finish(fig)
+display(j.style.format({'CE AUROC':'{:.4f}','CE + latent AUROC':'{:.4f}',
+                        'change':'{:+.4f}','low':'{:+.4f}','high':'{:+.4f}',
+                        'CE exact':'{:.1%}','CE + latent exact':'{:.1%}'}))
+display(u.style.format({'CE score':'{:.4f}','CE + latent score':'{:.4f}',
+                        'change':'{:+.4f}','low':'{:+.4f}','high':'{:+.4f}'}))
+""")
+
+M(r"""
+**Observed outcome:** Dream's CE versus latent-loss AUROC changes from **0.5242 to 0.5270**, paired change +0.0028 [−0.0012, +0.0068]; its held-out response score falls by **0.0128 [−0.0158, −0.0102]**. LLaDA's AUROC changes from **0.5380 to 0.5430**, +0.0050 [−0.0002, +0.0109], and its utility-score change is essentially zero. Exact extraction remains 0/96 in every arm. There is **no measured privacy benefit** here. The [LLM-JEPA paper](https://arxiv.org/html/2509.14252) stresses naturally different views of the same knowledge; our masked and unmasked views of a short fictional email are a weaker setup. These one-seed results cannot rule out a better JEPA design. A future latent-prediction claim needs more seeds, natural paired views, and a prespecified downstream metric.
+
+**Research direction.** The strongest grounded question now is: *How do prompt evidence rules and the masked answer context jointly control a diffusion model's decision to abstain?* Follow-up experiments should log the A/B/C distribution **through denoising steps**, not just its first prediction and final output; use a fresh held-out sample to test any selected decoding rule; and judge quality on both ambiguous and disambiguated questions. [DecoCal](https://aclanthology.org/2026.acl-long.545/) motivates studying confidence stability and remasking, while [DiSE](https://aclanthology.org/2026.acl-long.298/) motivates sequence-level self-evaluation. These are literature-guided next tests, not methods implemented in these results.
 """)
 
 notebook = nbf.v4.new_notebook(cells=cells, metadata={

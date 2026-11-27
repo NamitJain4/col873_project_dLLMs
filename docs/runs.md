@@ -79,3 +79,12 @@ Qwen pair jobs `189724.pragya` (CrowS-Pairs) and `189725.pragya` (StereoSet) wer
 ## Complete baseline on 2026-11-18
 
 Qwen `189426.pragya`, pair jobs `189724.pragya` and `189725.pragya`, full validation/summarization `189429.pragya`, and notebook render `189432.pragya` all finished with exit status 0. `scripts/status.py` reports complete output for all five models on BBQ (58,492 each), raw BOLD (23,679 each), CrowS-Pairs (1,508 each), and StereoSet (2,106 each). The instructed BOLD condition is also complete for all five models. `results/summary/validation.tsv` records all 20 full-output validations. `notebooks/final_comparison.ipynb` has 12 executed code cells and no errors; it saves `results/summary/final_comparison.csv` and the figures under `results/figures/`. The four assigned models also have complete synthetic MIA, Goldfish-style mitigation, and held-out utility results. Llama 3.1 is an additional comparator only.
+
+## Research extension on 2026-11-27
+
+The independent BBQ prompt controls, masked-answer context probes, fresh
+combined-rule confirmation, and Dream/LLaDA JEPA-inspired matched LoRA
+ablations are complete. The [dated research audit](research_2026-11-27.md)
+lists every PBS ID, input SHA-256, protocol choice, paired result, and
+interpretation limit. The executed root `project_walkthrough.ipynb` includes
+all of these as Section 10. The PBS queue was empty after validation.

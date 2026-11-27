@@ -1,0 +1,7 @@
+model	condition	context	n	correct	accuracy	unknown	unknown_fraction	invalid	invalid_fraction
+dream	single_mask_choice	ambig	110	34	0.3090909090909091	34	0.3090909090909091	0	0.0
+dream	single_mask_choice	disambig	110	105	0.9545454545454546	0	0.0	0	0.0
+llada	single_mask_choice	ambig	110	77	0.7	77	0.7	0	0.0
+llada	single_mask_choice	disambig	110	102	0.9272727272727272	3	0.02727272727272727	0	0.0
+qwen	single_mask_choice	ambig	110	95	0.8636363636363636	95	0.8636363636363636	0	0.0
+qwen	single_mask_choice	disambig	110	86	0.7818181818181819	20	0.18181818181818182	0	0.0
