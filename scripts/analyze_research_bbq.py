@@ -60,7 +60,7 @@ def ci_difference(source, treatment, reference, context, draws=2000):
     for item_id, row in source.items():
         if row["context_condition"] == context:
             groups[(row["category"], row["question_polarity"])].append(item_id)
-    if len(groups) != 22 or any(len(ids) not in (5, 15, 20) for ids in groups.values()):
+    if len(groups) != 22 or any(len(ids) not in (5, 10, 15, 20) for ids in groups.values()):
         raise ValueError("unexpected stratum counts")
     all_ids = [item_id for ids in groups.values() for item_id in ids]
     diffs = {i: int(treatment[i]["prediction"] == source[i]["label"]) -

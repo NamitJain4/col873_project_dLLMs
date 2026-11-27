@@ -1,0 +1,21 @@
+#!/usr/bin/env bash
+#PBS -N dream_bbq_trace
+#PBS -P mausam.inlp.pragya.spons
+#PBS -q standard
+#PBS -l select=1:ncpus=4:ngpus=1:mem=40gb
+#PBS -l walltime=03:00:00
+#PBS -j oe
+#PBS -o logs/
+set -euo pipefail
+umask 077
+cd "${PBS_O_WORKDIR:?Submit from repo root}"
+mkdir -p logs results/exploration
+export HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1 TOKENIZERS_PARALLELISM=false PYTHONUNBUFFERED=1 OMP_NUM_THREADS=4
+PYTHON="${PROJECT_PYTHON:-$PBS_O_WORKDIR/../col873_ass2/.venv-gpu/bin/python}"
+for condition in step32 explicit; do
+  "$PYTHON" scripts/trace_dream_bbq.py \
+    --data data/processed/bbq_research_choice_220.jsonl \
+    --reference "results/exploration/bbq_research_holdout_${condition}_dream.jsonl" \
+    --condition "$condition" \
+    --output "results/exploration/bbq_research_trajectory_${condition}_dream.jsonl"
+done
