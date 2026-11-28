@@ -1,0 +1,9 @@
+model	mapping	context	n	exact_match	token_f1	no_answer_fraction	gate_unknown_fraction
+dream	standard	answerable	500	0.622	0.7528330307685149	0.082	0.082
+dream	standard	unanswerable	500	0.782	0.782	0.782	0.778
+dream	reversed	answerable	500	0.544	0.6542750221105063	0.22	0.22
+dream	reversed	unanswerable	500	0.914	0.914	0.914	0.914
+qwen	standard	answerable	500	0.556	0.6894080945354735	0.188	0.188
+qwen	standard	unanswerable	500	0.932	0.932	0.932	0.928
+qwen	reversed	answerable	500	0.594	0.7377763485037275	0.126	0.126
+qwen	reversed	unanswerable	500	0.914	0.914	0.914	0.908

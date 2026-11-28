@@ -1,0 +1,7 @@
+contrast	context	metric	n	difference_in_changes	ci_low	ci_high	article_ci_low	article_ci_high	articles
+dream_minus_qwen_gate_effect	answerable	exact_match	500	0.022	-0.004	0.046	-0.0020408163265306124	0.04680851063829787	31
+dream_minus_qwen_gate_effect	answerable	token_f1	500	0.0279529418947066	0.001258186649951355	0.05488533133533133	0.0027370254650492597	0.05432906067494807	31
+dream_minus_qwen_gate_effect	answerable	no_answer	500	-0.016	-0.046	0.014	-0.048458149779735685	0.017928286852589643	31
+dream_minus_qwen_gate_effect	unanswerable	exact_match	500	0.526	0.476	0.578	0.45336225596529284	0.6011787819253438	31
+dream_minus_qwen_gate_effect	unanswerable	token_f1	500	0.526	0.476	0.578	0.45336225596529284	0.6011787819253438	31
+dream_minus_qwen_gate_effect	unanswerable	no_answer	500	0.526	0.476	0.578	0.45336225596529284	0.6011787819253438	31

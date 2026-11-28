@@ -1,0 +1,4 @@
+model	arm	answerable_n	unanswerable_n	false_gate_count	false_gate_baseline_exact	false_gate_baseline_f1_sum	true_gate_count	true_gate_already_abstained	true_gate_newly_abstained
+dream	mask1	100	100	8	3.0	4.357142857142858	80	20	60
+dream	mask32	100	100	45	32.0	37.588961038961045	91	20	71
+qwen	mask1	100	100	23	14.0	15.605378151260505	86	76	10

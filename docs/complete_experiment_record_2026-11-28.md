@@ -672,3 +672,128 @@ The next best experiments, in priority order, are:
   Raw `data/processed/`, `results/exploration/`, `logs/`, and checkpoints
   remain local and Git-ignored. The small tables needed by the notebook
   are force-added to Git, not the raw generations or credentials.
+
+## 12. New SQuAD 2.0 answerability-gate study
+
+After the earlier SQuAD *development* prompt pilot failed, we started
+a **new study** on the official SQuAD 2.0 **training** split. Its 200
+pilot questions come from 51 articles; its 1,000 reserved confirmation
+questions come from 355 different articles. Both are balanced between
+answerable and unanswerable, and both exclude the previous development
+questions. The exact source and prepared-file hashes, fixed A/B prompt,
+and pilot decision rule are in
+[`research_squad2_gate_2026-11-28.md`](research_squad2_gate_2026-11-28.md).
+This is an internal benchmark comparison, not the hidden SQuAD test score.
+
+The method first generates a candidate answer using the neutral prompt.
+A separate one-forward A/B choice asks whether a passage span supports
+an answer. B overrides the candidate with the exact `UNANSWERABLE`
+marker; A leaves the candidate untouched. Dream was tested with **one**
+and **32** masked positions; Qwen with its next-token A/B logits. The
+method costs another model pass. It is a particular training-free test
+of a known two-stage idea, not a novel answerability pipeline.
+
+| Pilot condition | Strict correct abstention / 100 | Answerable exact / 100 | Answerable mean F1 | False gate abstentions / 100 |
+| --- | ---: | ---: | ---: | ---: |
+| Dream one-pass neutral | 20 | 71 | 0.820 | — |
+| Dream one-mask gate | **80** | 68 | **0.776** | 8 |
+| Dream 32-mask gate | 91 | 39 | 0.444 | 45 |
+| Qwen one-pass neutral | 76 | 68 | 0.810 | — |
+| Qwen one-mask gate | 86 | 54 | 0.654 | 23 |
+
+Dream's one-mask gate improves strict unanswerable accuracy by **+60
+points [50, 69]** with answerable F1 **−0.044**, meeting all three
+predeclared pilot screens (at least +10 points, at most −0.05 F1, at
+most 10% false B). The 32-mask gate gains more unanswerable items but
+fails badly on answerable ones. Qwen's gate has a smaller +10-point
+unanswerable gain and a −0.156 F1 cost. These are *pilot* figures;
+the frozen Dream one-mask condition and Qwen control were submitted on
+the untouched 1,000-question article-disjoint confirmation.
+Dream's pilot answerability AUROC is **0.927** with one mask but
+**0.885** with 32: the extra-mask arm abstains more without better
+answerability ranking. This connects the SQuAD result to the earlier BBQ
+mask-context effect and warns against reading unknown-selection gains
+as improved uncertainty discrimination.
+
+An **exploratory** label-order control reverses A/B meanings. It was
+added after seeing initial pilot gate counts. On the pilot, Dream's
+reversed mapping moves unanswerable accuracy **80 → 88/100** but
+answerable F1 **0.776 → 0.628** and false abstention **8 → 24/100**.
+Qwen moves 86→85 unanswerable and 0.654→0.730 F1. The reversal is an
+operating-point diagnostic and was also submitted on untouched
+confirmation questions; it was not selected as a replacement policy.
+Paired tables are in `results/summary/research_squad2_gate_pilot_*.tsv`.
+
+Before ordinary confirmation generation finished, the **gate-only**
+outputs on all 1,000 reserved questions allowed a threshold-free
+answerability analysis. Dream's one-mask AUROC is **0.9367 [0.9213,
+0.9495]** with standard A/B meanings and **0.9325 [0.9160, 0.9472]**
+with reversed meanings; Qwen's are **0.9425 [0.9278, 0.9566]** and
+**0.9456 [0.9309, 0.9587]**. At the fixed argmax operating point,
+Dream flags **389/500** unanswerable and **41/500** answerable items
+under the standard mapping, versus **457/500** and **110/500** when
+reversed. This shows a useful answerability *ranking* alongside a
+prompt-sensitive false-abstention cutoff. It is not probability
+calibration. Item-bootstrap intervals are conditional on the corpus;
+questions within an article may be dependent. See
+[`research_squad2_gate_confirm_ranking.tsv`](../results/summary/research_squad2_gate_confirm_ranking.tsv).
+
+The **1,000-question training confirmation** then completed and passed
+all count, hash, revision, raw-score, and override-rule checks. Dream's
+one-pass strict unanswerable accuracy is **89/500 (17.8%)** and its
+selected one-mask gate is **391/500 (78.2%)**: **+60.4 points** with
+paired item interval [56.2, 64.6] and article-cluster interval
+[55.6, 65.0]. Its answerable exact accuracy changes **329/500 →
+311/500**, and mean F1 **0.8014 → 0.7528** (−0.0486; article interval
+[−0.0695, −0.0296]). Qwen's one-pass unanswerable **425/500** rises
+to **466/500** (+8.2 points), but answerable F1 falls **0.7979 →
+0.6894** (−0.1085). The paired Dream-minus-Qwen difference in the
+gate's unanswerable gain is **+52.2 points**, article interval
+[46.7, 57.4]; Dream's answerable F1 cost is **0.0600 smaller**, article
+interval [0.0327, 0.0893]. These are specific checkpoint/prompt
+interactions, not a clean architectural coefficient.
+
+On unanswerable items, Dream's gate newly fixes **302** ordinary wrong
+answers; Qwen's newly fixes **41**. On answerable items, Dream's gate
+falsely abstains on **41/500**, discarding **18** previously exact
+answers; Qwen falsely abstains on **94/500**, discarding **42** exact
+answers. The reversed-label Dream control reaches 457/500 unanswerable
+but lowers answerable F1 further to 0.6543 and falsely abstains on
+110/500. Thus a higher unknown rate alone is not the objective.
+The **frozen development transfer** also completed: four 1,000-row GPU
+jobs and the dependent analyzer exited 0. Its 1,000 questions (500 per
+answerability class) come from 31 development articles, disjoint from
+both training articles and the earlier four-article failed development
+prompt pilot. No threshold, mapping, or prompt was tuned on this set.
+
+| Development condition | Correct abstention / 500 | Answerable exact / 500 | Answerable F1 | False gate / 500 |
+| --- | ---: | ---: | ---: | ---: |
+| Dream neutral | 91 | 373 | 0.8440 | — |
+| Dream one-mask gate | **390** | 349 | **0.7875** | 43 |
+| Qwen neutral | 420 | 354 | 0.8167 | — |
+| Qwen one-mask gate | 456 | 319 | 0.7323 | 89 |
+
+Dream's gate gains **+59.8 unanswerable points** with an article-cluster
+95% interval **[54.4, 65.4]**, while answerable F1 falls **0.0564**
+(article interval [−0.0828, −0.0330]). Thus the pilot's at-most-0.05
+F1-cost screen **does not hold** on development, even though the main
+unanswerable gain transfers. Qwen gains **+7.2 points** and loses
+**0.0844 F1**. The paired Dream-minus-Qwen difference in unanswerable
+gain is **+52.6 points** (article interval [45.3, 60.1]); Dream's F1
+cost is **0.0280 smaller** (article interval [0.0027, 0.0543]). Dream
+newly fixes **299** neutral errors but wrongly gates **43** answerable
+questions, including **24** previously exact answers. Qwen's matching
+counts are **36**, **89**, and **35**. The held-out gate-margin AUROCs
+are **0.9248** Dream and **0.9330** Qwen, with item-bootstrap 95%
+intervals [0.9083, 0.9406] and [0.9161, 0.9486].
+
+This is the strongest new project result: a constrained, extra-pass
+answerability decision changes Dream's observed abstention failure
+substantially on disjoint articles, and the cost is quantified. It is
+a checkpoint-and-protocol result, not proof of a diffusion-wide causal
+mechanism. The gate uses a different prompt, two-stage QA has prior art,
+the split is public, and no hidden test or multiple-seed replication
+exists. The original SQuAD development prompt pilot and its failure
+remain reported above. Details, hashes, job IDs, and limitations:
+[`research_squad2_gate_2026-11-28.md`](research_squad2_gate_2026-11-28.md).
+Compact numerical tables are `research_squad2_gate_{confirm,devtransfer}_*.tsv`.

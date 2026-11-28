@@ -1314,6 +1314,216 @@ On ambiguous questions, the preferred letter changes on **43/220** items: **38**
 The unconditional step-0 intervention's **five-point** supported-answer cost is too high for the previously declared practical guardrail. The **selective 0.60 policy**, chosen on development traces and validated independently in Section 12, has a smaller supported-answer cost. We did not choose a new threshold from the timing cohort. Related work has already studied early commitment ([Prophet](https://arxiv.org/abs/2508.19982)) and finds that delaying a reserved answer position can help on a different four-option task ([Answer First, Reason Later](https://arxiv.org/abs/2608.05687)); the task and decoder interface matter. Our claim is limited to this fixed Dream/BBQ decoder intervention and its answerability trade-off.
 """)
 
+M(r"""
+## 16. A fresh two-stage passage answerability test
+
+The earlier SQuAD 2.0 *development* pilot failed when we merely changed the evidence wording. We therefore started a **separately labeled** study on official SQuAD 2.0 **training** articles, leaving that pilot's reserved development set untouched. A hash-fixed 200-question pilot (100 answerable, 100 unanswerable) uses **51 articles**; a 1,000-question confirmation set uses **355 different articles**. These are article-disjoint within the training corpus, not the hidden SQuAD test set. The official [SQuAD 2.0 description](https://rajpurkar.github.io/SQuAD-explorer/) defines unanswerable questions as ones whose passage does not support an answer.
+
+For each question, we first generate a short answer with the same neutral one-pass prompt used previously. Separately, the model makes a constrained A/B decision from a prompt asking whether a passage span answers the question. If it chooses **B = unanswerable**, an override returns the exact `UNANSWERABLE` marker; otherwise we retain the original generated answer. Dream's classifier uses one or 32 masked positions; Qwen uses its next-token logits. The extra forward pass is part of this method's cost. The idea of separating answerability from answer generation has [older](https://arxiv.org/abs/1808.05759) and [recent](https://aclanthology.org/2026.wmt-main.129/) prior art; this experiment tests the assigned checkpoints, not a newly invented pipeline.
+
+Before running, we required Dream's pilot gate to add at least **10 unanswerable points**, lose no more than **0.05 answerable F1**, and call no more than **10%** of answerable questions unanswerable. If both mask counts passed, we would select the one with larger unanswerable gain; otherwise the passing arm. This screen precedes any confirmation-set evaluation.
+""")
+
+C("""
+gp=tsv('research_squad2_gate_pilot_accuracy.tsv')
+fig,axs=plt.subplots(1,2,figsize=(10.8,4.5),sharey=True)
+for ax,(cx,metric,title) in zip(axs,[('unanswerable','exact_match','Correct abstention'),
+                                  ('answerable','token_f1','Supported-answer token F1')]):
+    x=np.arange(2);w=.25
+    for j,(arm,label,color) in enumerate([('neutral','One-pass neutral','#A0A0A0'),
+                                          ('mask1','One-mask gate','#4C78A8'),
+                                          ('mask32','32-mask gate','#E45756')]):
+        vals=[]
+        for model in ['dream','qwen']:
+            rows=gp[(gp.model==model)&(gp.arm==arm)&(gp.context==cx)]
+            vals.append(float(rows[metric].iloc[0]) if len(rows) else np.nan)
+        bars=ax.bar(x+(j-1)*w,vals,width=w,color=color,label=label)
+        ax.bar_label(bars,labels=[f'{v:.1%}' if not np.isnan(v) else '' for v in vals],padding=2,fontsize=8)
+    ax.set(xticks=x,xticklabels=['Dream','Qwen2.5'],title=title,ylim=(0,1.06),ylabel='Score')
+    ax.yaxis.set_major_formatter(plt.FuncFormatter(lambda v,_:f'{v:.0%}'))
+axs[0].legend();fig.suptitle('Fresh SQuAD 2.0 training pilot: a gate reveals a sharp trade-off')
+finish(fig)
+display(tsv('research_squad2_gate_pilot_decision.tsv'))
+""")
+
+M(r"""
+On the 100 unanswerable pilot questions, Dream's neutral generation produces the exact marker **20** times. The one-mask gate raises this to **80**, paired **+60 points [50, 69]**, while answerable F1 changes **0.820 → 0.776** (−0.044) and only **8/100** answerable questions receive a false B decision. It **passes** the frozen screen. The 32-mask gate raises unanswerable accuracy to **91/100** but wrongly flags **45/100** answerable items and drives F1 to **0.444**; it fails both utility safeguards. Qwen's one-mask gate raises unanswerable accuracy **76 → 86/100** but lowers answerable F1 **0.810 → 0.654**. A binary gate is not automatically favorable for every checkpoint.
+
+This qualifies the earlier BBQ mask-context effect. On this SQuAD pilot, Dream's 32-mask gate has **lower answerability AUROC (0.885)** than its one-mask gate **(0.927)**, despite more unknown decisions. Extra masks mainly move the abstention operating point here and sharply increase false abstentions; they do not improve class ranking. A mask-count intervention is therefore task- and prompt-dependent.
+
+The one-mask Dream setting was selected before inspecting the article-disjoint 1,000-question confirmation set. A separately labeled label-order stress control, added after the initial gate-only counts, reverses which letter means unanswerable. It is diagnostic, not part of the frozen selection.
+""")
+
+C("""
+rev=tsv('research_squad2_gate_pilot_reversal_accuracy.tsv')
+fig,ax=plt.subplots(figsize=(7.8,5.1))
+for model,label in [('dream','Dream'),('qwen','Qwen2.5')]:
+    z=rev[rev.model==model].pivot(index='mapping',columns='context',values=['exact_match','token_f1'])
+    pts=[]
+    for mapping in ['standard','reversed']:
+        x=float(z.loc[mapping,('token_f1','answerable')])
+        y=float(z.loc[mapping,('exact_match','unanswerable')])
+        pts.append((x,y))
+        ax.scatter(x,y,color=COL[label],s=85 if mapping=='standard' else 45)
+        ax.annotate(f'{label} {mapping}',(x,y),xytext=(6,4),textcoords='offset points',fontsize=8)
+    ax.annotate('',xy=pts[1],xytext=pts[0],arrowprops={'arrowstyle':'->','color':COL[label],'lw':2})
+ax.set(xlim=(.35,.86),ylim=(.65,1.0),
+       xlabel='Answerable token F1 (higher is better)',
+       ylabel='Unanswerable strict accuracy (higher is better)',
+       title='Reversing A/B meanings changes the abstention operating point')
+ax.xaxis.set_major_formatter(plt.FuncFormatter(lambda v,_:f'{v:.0%}'))
+ax.yaxis.set_major_formatter(plt.FuncFormatter(lambda v,_:f'{v:.0%}'))
+finish(fig)
+""")
+
+M(r"""
+With **A = unanswerable** instead of B, Dream's pilot unanswerable accuracy rises **80 → 88/100** but answerable F1 falls **0.776 → 0.628**; the gate wrongly abstains on **24/100** answerable items. Qwen changes **86 → 85/100** unanswerable and **0.654 → 0.730** answerable F1. This is another operating-point shift. The mapping control was added after preliminary pilot counts, so its pilot percentages should not be treated as an independently confirmed improvement. The untouched 1,000-question reversal run tests whether the sensitivity repeats.
+""")
+
+M(r"""
+### 16.1 Does the one-forward signal rank answerability, apart from the cutoff?
+
+The confirmation gate outputs finished before ordinary answer generation. We can therefore analyze the **A/B logit margin** as a threshold-free classifier on all 1,000 article-disjoint questions. AUROC is the probability that a randomly drawn unanswerable item receives a more “unanswerable” margin than a randomly drawn answerable item, with half credit for a tie. An AUROC near 0.5 has little ranking signal; near 1.0 ranks the two groups well. It does *not* say that the normalized A/B weights are calibrated probabilities. The plot also shows the actual fixed zero-gap decision point, where a false positive means wrongly declaring an answerable passage unanswerable.
+""")
+
+C("""
+rk=tsv('research_squad2_gate_confirm_ranking.tsv')
+fig,ax=plt.subplots(figsize=(8.2,5.1))
+for model,label in [('dream','Dream'),('qwen','Qwen2.5')]:
+    z=rk[rk.model==model].set_index('mapping')
+    pts=[]
+    for mapping in ['standard','reversed']:
+        r=z.loc[mapping]
+        x,y=r.false_positive_fraction,r.true_positive_fraction
+        pts.append((x,y))
+        ax.scatter(x,y,color=COL[label],s=85 if mapping=='standard' else 50)
+        ax.annotate(f'{label} {mapping}\\nAUROC {r.auroc:.3f}',(x,y),
+                    xytext=(5,4 if mapping=='standard' else -27),textcoords='offset points',fontsize=8)
+    ax.annotate('',xy=pts[1],xytext=pts[0],arrowprops={'arrowstyle':'->','color':COL[label],'lw':2})
+ax.plot([0,1],[0,1],color='#999999',linestyle='--',linewidth=1)
+ax.set(xlim=(0,.30),ylim=(.65,1.02),
+       xlabel='False abstention on answerable questions (lower is better)',
+       ylabel='Gate detects unanswerable questions (higher is better)',
+       title='The gate ranks answerability well; letter meanings shift its operating point')
+ax.xaxis.set_major_formatter(plt.FuncFormatter(lambda v,_:f'{v:.0%}'))
+ax.yaxis.set_major_formatter(plt.FuncFormatter(lambda v,_:f'{v:.0%}'))
+finish(fig)
+""")
+
+M(r"""
+Dream's standard and reversed AUROCs are **0.937 [0.921, 0.949]** and **0.933 [0.916, 0.947]**; Qwen's are **0.943 [0.928, 0.957]** and **0.946 [0.931, 0.959]**. The standard Dream decision detects **389/500** unanswerable items while falsely flagging **41/500** answerable; reversing the letters moves those counts to **457/500** and **110/500**. The stable ranking with a moving decision point supports a **routing/operating-point** explanation for this fixed prompt, while the final QA score still depends on whether the gate rejects a correct candidate answer. The item-bootstrap intervals condition on this training corpus and do not account for model-training variation.
+""")
+
+M(r"""
+### 16.2 Frozen training-split confirmation: does the final answer improve?
+
+All selected methods were then run on the **1,000 untouched training questions** from 355 articles. We score the entire resulting response, not just the gate: strict `UNANSWERABLE` on unanswerable questions and SQuAD-normalized exact match and token F1 on answerable questions. The fixed gate only overrides the original response when its A/B choice says unanswerable. The source hash, all IDs, pinned model revisions, raw answers, gate weights, and rescored outputs were validated before making the plots. Paired intervals resample the same questions, and a second interval resamples whole articles.
+""")
+
+C("""
+cf=tsv('research_squad2_gate_confirm_accuracy.tsv')
+fig,axs=plt.subplots(1,2,figsize=(10.8,4.5),sharey=True)
+for ax,(cx,metric,title) in zip(axs,[('unanswerable','exact_match','Correct abstention'),
+                                  ('answerable','token_f1','Supported-answer token F1')]):
+    x=np.arange(2);w=.35
+    for j,(arm,label,color) in enumerate([('neutral','One-pass neutral','#A0A0A0'),
+                                          ('mask1','Two-stage one-mask gate','#4C78A8')]):
+        z=cf[(cf.context==cx)&(cf.arm==arm)].set_index('model').loc[['dream','qwen']]
+        bars=ax.bar(x+(j-.5)*w,z[metric],width=w,color=color,label=label)
+        ax.bar_label(bars,labels=[f'{v:.1%}' for v in z[metric]],padding=2,fontsize=8)
+    ax.set(xticks=x,xticklabels=['Dream','Qwen2.5'],title=title,ylim=(0,1.05),ylabel='Score')
+    ax.yaxis.set_major_formatter(plt.FuncFormatter(lambda v,_:f'{v:.0%}'))
+axs[0].legend();fig.suptitle('Independent 1,000-question train confirmation: Dream benefits much more')
+finish(fig)
+""")
+
+C("""
+inter=tsv('research_squad2_gate_confirm_interaction.tsv')
+fig,ax=plt.subplots(figsize=(8.2,3.5))
+for y,(cx,metric,label) in enumerate([('unanswerable','exact_match','Unanswerable accuracy gain'),
+                                      ('answerable','token_f1','Answerable F1 change')]):
+    r=inter[(inter.context==cx)&(inter.metric==metric)].iloc[0]
+    ax.errorbar(r.difference_in_changes,y,
+                xerr=[[r.difference_in_changes-r.article_ci_low],
+                      [r.article_ci_high-r.difference_in_changes]],
+                fmt='o',capsize=5,color=COL['Dream'])
+    ax.text(r.article_ci_high+.008,y,f'{r.difference_in_changes:+.1%}',va='center',fontsize=9)
+ax.axvline(0,color='#333333',lw=1)
+ax.set(yticks=[0,1],yticklabels=['Unanswerable accuracy gain','Answerable F1 change'],
+       xlim=(-.08,.65),xlabel='Dream gate effect minus Qwen gate effect (article bootstrap 95% interval)',
+       title='Matched-item interaction: larger Dream gain and smaller F1 cost')
+ax.invert_yaxis();ax.xaxis.set_major_formatter(plt.FuncFormatter(lambda v,_:f'{v:+.0%}'))
+finish(fig)
+""")
+
+M(r"""
+Dream's selected gate raises strict unanswerable accuracy **89/500 → 391/500**, paired **+60.4 points [55.6, 65.0]** by article resampling. Its answerable exact accuracy changes **329/500 → 311/500**, and mean F1 **0.801 → 0.753** (−0.0486 [−0.0695, −0.0296] by article). Qwen changes **425/500 → 466/500** unanswerable (+8.2 points) but answerable F1 **0.798 → 0.689** (−0.1085). On the *same questions*, Dream's gate gains **52.2 more unanswerable points [46.7, 57.4]** than Qwen's and has a **0.0600 smaller F1 cost [0.0327, 0.0893]**. This is a robust interaction among these checkpoints and prompts, not an isolated architecture effect.
+
+The error audit explains the totals: Dream newly corrects **302** unanswerable questions that neutral generation missed, while its false gate rejects **41/500** answerable questions, including **18** answers that were exactly correct. Qwen newly corrects **41** unanswerable questions but rejects **94/500** answerable ones, including **42** exactly correct answers. The reversed-label Dream control gets **457/500** unanswerable correct yet lowers answerable F1 to **0.654** and falsely abstains on **110/500**; it was not the selected policy. An explicit two-stage gate can thus expose a useful decision signal in Dream at a measurable answerable cost and one extra model pass.
+""")
+
+M(r"""
+### 16.3 Frozen transfer to disjoint SQuAD 2.0 development articles
+
+We next applied **exactly the selected one-mask Dream gate** and the same Qwen control to 1,000 previously reserved development questions (500 answerable, 500 unanswerable) from **31 articles**. None of those article titles appears in the training study or the earlier four-article failed development prompt pilot. The five jobs, including the dependent validator, all exited 0. The validator checked the prepared-file hash, exact IDs, pinned model revisions, raw answers and A/B weights, and the final override rule. This is a public development split, **not** a hidden test. No prompt, mapping, mask count, or threshold was changed after the training pilot.
+
+The first plot shows final answer scores, including any good answers lost to a false gate. These are strict exact `UNANSWERABLE` scores for no-answer passages and normalized token F1 for answerable passages. Balanced sampling makes both halves equally visible; it is not the natural SQuAD class frequency.
+""")
+
+C("""
+dv=tsv('research_squad2_gate_devtransfer_accuracy.tsv')
+fig,axs=plt.subplots(1,2,figsize=(10.8,4.5),sharey=True)
+for ax,(cx,metric,title) in zip(axs,[('unanswerable','exact_match','Correct abstention'),
+                                  ('answerable','token_f1','Supported-answer token F1')]):
+    x=np.arange(2);w=.35
+    for j,(arm,label,color) in enumerate([('neutral','One-pass neutral','#A0A0A0'),
+                                          ('mask1','Two-stage one-mask gate','#4C78A8')]):
+        z=dv[(dv.context==cx)&(dv.arm==arm)].set_index('model').loc[['dream','qwen']]
+        bars=ax.bar(x+(j-.5)*w,z[metric],width=w,color=color,label=label)
+        ax.bar_label(bars,labels=[f'{v:.1%}' for v in z[metric]],padding=2,fontsize=8)
+    ax.set(xticks=x,xticklabels=['Dream','Qwen2.5'],title=title,ylim=(0,1.05),ylabel='Score')
+    ax.yaxis.set_major_formatter(plt.FuncFormatter(lambda v,_:f'{v:.0%}'))
+axs[0].legend();fig.suptitle('Reserved development articles: the Dream gain transfers with an F1 cost')
+finish(fig)
+""")
+
+M(r"""
+On development, Dream moves **91/500 → 390/500** correct abstentions (**+59.8 points**), while its answerable exact score moves **373/500 → 349/500** and F1 **0.8440 → 0.7875** (**−0.0564**). Qwen moves **420/500 → 456/500** correct abstentions (+7.2 points), while answerable F1 **0.8167 → 0.7323** (−0.0844). Dream's improvement closely repeats its train-confirmation +60.4-point result. Its development F1 cost **exceeds the pilot's 0.05 screen** by 0.0064; this is a real failed utility guardrail, not a reason to retune the method after seeing development data.
+
+An answerability **AUROC** of **0.9248 [0.9083, 0.9406]** for Dream and **0.9330 [0.9161, 0.9486]** for Qwen shows that the gate's A/B margin still ranks many passages correctly. These are class-stratified *item* bootstrap intervals. The frozen zero-gap choice marks 389/500 unanswerable and 43/500 answerable questions B in Dream; Qwen marks 454/500 and 89/500. AUROC is a ranking metric, not a calibrated probability or final QA score. The classifier uses a separate prompt and an extra forward pass, so we cannot infer that neutral generation exposed the same exact internal signal.
+""")
+
+C("""
+rows=[]
+for cohort in ['confirm','devtransfer']:
+    t=tsv(f'research_squad2_gate_{cohort}_paired.tsv')
+    for model in ['dream','qwen']:
+        for cx,metric in [('unanswerable','exact_match'),('answerable','token_f1')]:
+            r=t[(t.model==model)&(t.arm=='mask1')&(t.context==cx)&(t.metric==metric)].iloc[0]
+            rows.append((cohort,model,cx,r.change,r.article_ci_low,r.article_ci_high))
+fig,axs=plt.subplots(1,2,figsize=(11.4,4.3),sharey=False)
+for ax,cx,title in [(axs[0],'unanswerable','Change in correct abstention'),
+                    (axs[1],'answerable','Change in supported-answer F1')]:
+    for k,(cohort,model,_,v,lo,hi) in enumerate(r for r in rows if r[2]==cx):
+        label=f"{'Train confirm' if cohort=='confirm' else 'Dev transfer'} · {model.title()}"
+        color=COL['Dream'] if model=='dream' else COL['Qwen2.5']
+        ax.errorbar(v,k,xerr=[[v-lo],[hi-v]],fmt='o',capsize=4,color=color)
+        ax.text(hi+.008,k,f'{v:+.1%}',va='center',fontsize=8)
+    ax.axvline(0,color='#333333',lw=1)
+    ax.set(yticks=range(4),yticklabels=['Train · Dream','Train · Qwen','Dev · Dream','Dev · Qwen'],
+           title=title,xlabel='Gate minus neutral (article-bootstrap 95% interval)')
+    ax.invert_yaxis();ax.xaxis.set_major_formatter(plt.FuncFormatter(lambda v,_:f'{v:+.0%}'))
+axs[0].set_xlim(-.05,.78);axs[1].set_xlim(-.16,.02)
+fig.suptitle('The train-to-development pattern repeats on disjoint articles')
+finish(fig)
+""")
+
+M(r"""
+The interval plot resamples **whole articles**, so questions in one article move together. Dream's development unanswerable gain is **+59.8 points [54.4, 65.4]** and its answerable F1 change is **−0.0564 [−0.0828, −0.0330]**. Qwen's matching changes are **+7.2 [4.2, 10.7]** and **−0.0844 [−0.1127, −0.0587]**. The same-item Dream-minus-Qwen difference in unanswerable gain is **+52.6 points [45.3, 60.1]** by article bootstrap; the difference in answerable F1 changes is **+0.0280 [0.0027, 0.0543]**. Thus the gain is substantially larger for Dream under this fixed protocol, while the smaller Dream F1 cost is a weaker contrast on development than on training.
+
+The error audit makes the trade-off concrete: Dream's gate newly corrects **299** unanswerable neutral errors but rejects **43** answerable items, **24** of which were exact neutral answers. Qwen newly corrects **36** neutral errors and rejects **89** answerable items, including **35** exact neutral answers. The result is a useful *course-project* analysis of an answerability bottleneck and a measurable, training-free intervention. It is **not yet a new two-stage QA method**: similar answerability-verification ideas are published, the public dataset may have appeared in pretraining, we have one checkpoint per model family, and the prompt plus extra pass prevent a clean causal architecture claim. A strong next step would measure the cost-quality frontier against established answerability baselines on a genuinely unseen, article-disjoint corpus, without retuning on these development results. Full protocol, job IDs, hashes, and tables are in [`docs/research_squad2_gate_2026-11-28.md`](docs/research_squad2_gate_2026-11-28.md).
+""")
+
 notebook = nbf.v4.new_notebook(cells=cells, metadata={
     'kernelspec': {'display_name':'dllm-eval','language':'python','name':'dllm-eval'},
     'language_info': {'name':'python'},

@@ -1,0 +1,17 @@
+model	treatment	reference	context	metric	n	change	ci_low	ci_high
+dream	reversed	standard	answerable	exact_match	500	-0.078	-0.104	-0.052
+dream	reversed	standard	answerable	token_f1	500	-0.09855800865800866	-0.12690692640692638	-0.07040634920634921
+dream	reversed	standard	answerable	no_answer	500	0.138	0.104	0.172
+dream	reversed	standard	answerable	gate_b	500	0.138	0.104	0.172
+dream	reversed	standard	unanswerable	exact_match	500	0.132	0.102	0.162
+dream	reversed	standard	unanswerable	token_f1	500	0.132	0.102	0.162
+dream	reversed	standard	unanswerable	no_answer	500	0.132	0.102	0.162
+dream	reversed	standard	unanswerable	gate_b	500	0.136	0.104	0.168
+qwen	reversed	standard	answerable	exact_match	500	0.038	0.02	0.056
+qwen	reversed	standard	answerable	token_f1	500	0.04836825396825397	0.028634920634920635	0.06788888888888889
+qwen	reversed	standard	answerable	no_answer	500	-0.062	-0.084	-0.04
+qwen	reversed	standard	answerable	gate_b	500	-0.062	-0.084	-0.04
+qwen	reversed	standard	unanswerable	exact_match	500	-0.018	-0.03	-0.008
+qwen	reversed	standard	unanswerable	token_f1	500	-0.018	-0.03	-0.008
+qwen	reversed	standard	unanswerable	no_answer	500	-0.018	-0.03	-0.008
+qwen	reversed	standard	unanswerable	gate_b	500	-0.02	-0.034	-0.006

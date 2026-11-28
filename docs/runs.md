@@ -88,3 +88,14 @@ ablations are complete. The [dated research audit](research_2026-11-27.md)
 lists every PBS ID, input SHA-256, protocol choice, paired result, and
 interpretation limit. The executed root `project_walkthrough.ipynb` includes
 all of these as Section 10. The PBS queue was empty after validation.
+
+## SQuAD 2.0 answerability gate, 2026-11-28
+
+The 200-question training pilot, 1,000-question article-disjoint
+training confirmation, and frozen 1,000-question development transfer
+are complete. All GPU and dependent analysis jobs exited 0; the queue
+is empty. Exact job IDs, dataset hashes, model revisions, frozen
+selection rule, and validated outputs are recorded in the
+[SQuAD gate study](research_squad2_gate_2026-11-28.md). The compact
+`results/summary/research_squad2_gate_*.tsv` tables and Section 16 of
+the executed root notebook hold the results and plots.

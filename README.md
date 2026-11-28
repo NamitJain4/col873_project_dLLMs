@@ -12,7 +12,7 @@ subsequently run.
 Open **[project_walkthrough.ipynb](project_walkthrough.ipynb)** in the repository
 root. It is already executed and contains the project question, model and metric
 explanations, a run ledger, complete benchmark results, the corrected Dream
-scores, diagnostic interventions, additional held-out research tests, 43 plots,
+scores, diagnostic interventions, additional held-out research tests, 50 plots,
 and interpretations. Reading the
 notebook requires no GPU, Hugging Face access, or local raw outputs. Its code
 cells read the small committed tables in `results/summary/` if you want to
@@ -56,6 +56,19 @@ step-0 commitment adds **39.5 ambiguous points** versus ordinary Dream
 but costs **5.0 supported-answer points**; later commitment reduces both
 the gain and the cost.
 
+The latest [two-stage SQuAD 2.0 study](docs/research_squad2_gate_2026-11-28.md)
+tests a separate, one-forward answerability choice that can override an
+ordinary answer. A Dream one-mask gate was selected on a 200-question
+training pilot, confirmed on 1,000 different training questions, and then
+transferred unchanged to 1,000 development questions from disjoint articles.
+On development it raises Dream's strict unanswerable accuracy **18.2% →
+78.0%**, while answerable F1 falls **0.8440 → 0.7875**. Qwen's matching
+changes are **84.0% → 91.2%** and **0.8167 → 0.7323**. The gain repeats,
+but Dream's F1 cost exceeds the original 0.05 pilot guardrail on
+development. This is a checkpoint-and-prompt result with an extra model
+pass, not a general diffusion architecture claim. Section 16 of the
+notebook explains the method, uncertainty, error overlap, and limitations.
+
 **Measurement correction:** Dream predicts masked token $i$ from logit position
 $i-1$. The original Dream CrowS-Pairs, StereoSet, synthetic MIA, Goldfish, and
 utility measurements used the wrong alignment. Use only the corrected
@@ -89,7 +102,8 @@ paired replication truncates at the first EOS in both conditions.
 | Question | File |
 | --- | --- |
 | What happened and what does it mean? | [Main notebook](project_walkthrough.ipynb), then [complete experiment record](docs/complete_experiment_record_2026-11-28.md) |
-| Where are the latest study audits? | [Early commit](docs/research_anchor_2026-11-28.md), [option order](docs/research_option_order_2026-11-28.md), [cross-model prompts](docs/research_semantic_crossmodel_2026-11-28.md), [Abstain-QA](docs/research_abstainqa_2026-11-28.md), [cue pilot](docs/research_abstainqa_cue_2026-11-28.md), [SQuAD 2.0](docs/research_squad2_2026-11-28.md), [timing](docs/research_commit_timing_2026-11-28.md) |
+| Where are the latest study audits? | [Early commit](docs/research_anchor_2026-11-28.md), [option order](docs/research_option_order_2026-11-28.md), [cross-model prompts](docs/research_semantic_crossmodel_2026-11-28.md), [Abstain-QA](docs/research_abstainqa_2026-11-28.md), [cue pilot](docs/research_abstainqa_cue_2026-11-28.md), [SQuAD prompt pilot](docs/research_squad2_2026-11-28.md), [SQuAD two-stage gate and transfer](docs/research_squad2_gate_2026-11-28.md), [timing](docs/research_commit_timing_2026-11-28.md) |
+| How does the decoder study compare with published work? | [Published decoder audit](docs/research_published_decoder_audit_2026-11-28.md) |
 | How were the new BBQ, mask-context, and JEPA-inspired tests designed? | [Research extension protocol and audit](docs/research_2026-11-27.md) |
 | Which jobs, checkpoints, and input hashes were used? | [Run history](docs/runs.md), [output inventory](results/summary/walkthrough_output_inventory.tsv) |
 | How were the BBQ/BOLD diagnostics designed? | [Exploration protocol](docs/exploration_protocol.md) |

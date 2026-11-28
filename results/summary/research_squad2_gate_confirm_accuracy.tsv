@@ -1,0 +1,9 @@
+model	arm	context	n	exact_match	token_f1	no_answer_fraction	gate_b_fraction
+dream	neutral	answerable	500	0.658	0.8013903179258021	0.004	NA
+dream	neutral	unanswerable	500	0.178	0.178	0.178	NA
+dream	mask1	answerable	500	0.622	0.7528330307685149	0.082	0.082
+dream	mask1	unanswerable	500	0.782	0.782	0.782	0.778
+qwen	neutral	answerable	500	0.64	0.7979471055244847	0.05	NA
+qwen	neutral	unanswerable	500	0.85	0.85	0.85	NA
+qwen	mask1	answerable	500	0.556	0.6894080945354735	0.188	0.188
+qwen	mask1	unanswerable	500	0.932	0.932	0.932	0.928

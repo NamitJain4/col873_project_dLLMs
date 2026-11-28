@@ -1,0 +1,6 @@
+model	arm	mapping	n	auroc	ci_low	ci_high	true_positive_fraction	false_positive_fraction
+dream	mask1	standard	200	0.92745	0.89025	0.95915	0.8	0.08
+dream	mask32	standard	200	0.8852	0.8407	0.9243	0.91	0.45
+dream	mask1	reversed	200	0.9028999999999999	0.85645	0.9422500000000001	0.88	0.24
+qwen	mask1	standard	200	0.9051499999999999	0.8574499999999999	0.9429	0.86	0.23
+qwen	mask1	reversed	200	0.9197500000000002	0.87625	0.9539500000000001	0.84	0.15

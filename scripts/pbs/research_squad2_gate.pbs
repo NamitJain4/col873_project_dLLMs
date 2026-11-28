@@ -1,0 +1,39 @@
+#!/usr/bin/env bash
+#PBS -N squad2_gate
+#PBS -P mausam.inlp.pragya.spons
+#PBS -q standard
+#PBS -l select=1:ncpus=4:ngpus=1:mem=40gb
+#PBS -l walltime=04:00:00
+#PBS -j oe
+#PBS -o logs/
+set -euo pipefail
+umask 077
+cd "${PBS_O_WORKDIR:?Submit from repo root}"
+case "${MODEL:?MODEL=dream or qwen}" in dream|qwen) ;; *) exit 2 ;; esac
+case "${COHORT:?COHORT=pilot, confirm, or devtransfer}" in pilot|confirm|devtransfer) ;; *) exit 2 ;; esac
+case "${ACTION:?ACTION=neutral or gate}" in neutral|gate) ;; *) exit 2 ;; esac
+case "$COHORT" in pilot) SIZE=200 ;; confirm|devtransfer) SIZE=1000 ;; esac
+if [ "$COHORT" = devtransfer ]; then
+  DATA=data/processed/squad2_evidence_confirm_1000.jsonl
+else
+  DATA="data/processed/squad2_gate_${COHORT}_${SIZE}.jsonl"
+fi
+test -s "$DATA"
+mkdir -p logs results/exploration
+export HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1 TOKENIZERS_PARALLELISM=false PYTHONUNBUFFERED=1 OMP_NUM_THREADS=4
+PYTHON="${PROJECT_PYTHON:-$PBS_O_WORKDIR/../col873_ass2/.venv-gpu/bin/python}"
+if [ "$ACTION" = neutral ]; then
+  "$PYTHON" scripts/eval_squad2_evidence.py --model "$MODEL" --condition neutral \
+    --data "$DATA" --output "results/exploration/squad2_gate_${COHORT}_${MODEL}_neutral.jsonl"
+else
+  SLOTS="${MASK_SLOTS:?MASK_SLOTS=1 or 32}"
+  MAPPING="${MAPPING:-standard}"
+  case "$MAPPING" in standard|reversed) ;; *) exit 2 ;; esac
+  if [ "$MODEL" = qwen ] && [ "$SLOTS" != 1 ]; then exit 2; fi
+  case "$SLOTS" in 1|32) ;; *) exit 2 ;; esac
+  SUFFIX=""
+  if [ "$MAPPING" = reversed ]; then SUFFIX="_reversed"; fi
+  "$PYTHON" scripts/eval_squad2_gate_choice.py --model "$MODEL" --mask-slots "$SLOTS" \
+    --mapping "$MAPPING" --data "$DATA" \
+    --output "results/exploration/squad2_gate_${COHORT}_${MODEL}_mask${SLOTS}${SUFFIX}.jsonl"
+fi
