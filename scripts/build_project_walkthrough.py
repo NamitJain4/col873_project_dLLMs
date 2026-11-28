@@ -820,6 +820,97 @@ M(r"""
 **Research direction.** The strongest grounded question now is: *How do prompt evidence rules and the masked answer context jointly control a diffusion model's decision to abstain?* Follow-up experiments should log the A/B/C distribution **through denoising steps**, not just its first prediction and final output; use a fresh held-out sample to test any selected decoding rule; and judge quality on both ambiguous and disambiguated questions. [DecoCal](https://aclanthology.org/2026.acl-long.545/) motivates studying confidence stability and remasking, while [DiSE](https://aclanthology.org/2026.acl-long.298/) motivates sequence-level self-evaluation. These are literature-guided next tests, not methods implemented in these results.
 """)
 
+M(r"""
+## 11. Follow-up: answer drift during denoising and prompt wording
+
+We replayed Dream's official 32-step entropy decoder on the 220-item development sample using generation hooks. Every final answer was checked against the earlier run. Before each step, the hooks logged A/B/C-normalized weights at the first answer position and whether it remained masked. This is a **descriptive trajectory**: the first-step constrained letter preference and final generated answer have different decision rules. It pinpoints *when* the difference arises, not what internal attention or learned feature causes it.
+""")
+
+C("""
+traj=tsv('research_next_trajectory_summary.tsv')
+curve=tsv('research_next_trajectory_curve.tsv')
+fig,axs=plt.subplots(1,2,figsize=(11,4.5))
+for condition,label,color in [('step32','Original prompt',COL['Dream']),
+                              ('explicit','Evidence rule','#4C78A8')]:
+    s=curve[(curve.condition==condition)&(curve.context=='ambig')].sort_values('step')
+    axs[0].plot(s.step,s.unknown_choice_fraction_all,label=label,color=color,lw=2)
+    axs[1].plot(s.step,s.still_masked_fraction,label=label,color=color,lw=2)
+axs[0].set(title='First-position unknown choice, ambiguous items',xlabel='Denoising step',
+           ylabel='Fraction choosing unknown',ylim=(0,1))
+axs[1].set(title='First answer position still masked',xlabel='Denoising step',
+           ylabel='Fraction of ambiguous items',ylim=(0,1))
+for ax in axs:ax.yaxis.set_major_formatter(plt.FuncFormatter(lambda x,_:f'{x:.0%}'))
+axs[0].legend();fig.suptitle('Dream answer preference changes before the first slot is committed')
+finish(fig)
+display(traj[['condition','context','n','median_first_commit_step','initial_accuracy',
+              'at_commit_accuracy','final_accuracy','initial_unknown_weight',
+              'at_commit_unknown_weight']].style.format({
+    'initial_accuracy':'{:.1%}','at_commit_accuracy':'{:.1%}','final_accuracy':'{:.1%}',
+    'initial_unknown_weight':'{:.3f}','at_commit_unknown_weight':'{:.3f}'}))
+""")
+
+M(r"""
+On ambiguous questions with the original prompt, the first 32-mask A/B/C prediction is correct on **88/110**, but the final generated choice is correct on **47/110**. Of those 88 initially correct choices, **41 switch to a wrong answer**; none of the initially wrong choices become correct. The first answer slot is not committed until **step 31 in 102/110** cases. Under the explicit rule, initial and final correct counts are **99/110 and 73/110**, and 80/110 first slots are committed at step 31. The trajectory supports a **late change in the model's answer preference during this decoder**, not a claim that the initial A/B/C weights are calibrated truth probabilities. Early commitment is now a testable intervention, with thresholds chosen on this development set and a new independent holdout reserved for evaluation.
+
+We also replayed LLaDA's existing 32-position/**16-step** baseline on the same 220 questions, checking every final output against the original full run. The step budgets and decoder rules differ, so this is a descriptive checkpoint comparison.
+""")
+
+C("""
+ll=tsv('research_next_llada_trajectory_summary.tsv')
+rows=[]
+for model,frame,condition in [('Dream',traj,'step32'),('LLaDA',ll,None)]:
+    for cx in ['ambig','disambig']:
+        s=frame[frame.context==cx]
+        if condition is not None:s=s[s.condition==condition]
+        r=s.iloc[0]
+        rows.append((model,cx,r.initial_accuracy,r.final_accuracy,r.median_first_commit_step))
+compare=pd.DataFrame(rows,columns=['model','context','initial','final','median_commit'])
+fig,axs=plt.subplots(1,2,figsize=(10,4.3),sharey=True)
+for ax,cx in zip(axs,['ambig','disambig']):
+    s=compare[compare.context==cx]
+    x=np.arange(len(s));w=.35
+    ax.bar(x-w/2,s.initial,width=w,color='#A0A0A0',label='First-step A/B/C')
+    ax.bar(x+w/2,s.final,width=w,color=[COL[m] for m in s.model],label='Final generation')
+    ax.set(xticks=x,xticklabels=s.model,title='Ambiguous' if cx=='ambig' else 'Disambiguated',
+           ylabel='Accuracy',ylim=(0,1.05))
+    ax.yaxis.set_major_formatter(plt.FuncFormatter(lambda v,_:f'{v:.0%}'))
+axs[0].legend();fig.suptitle('Both checkpoints change answers during denoising; Dream changes more here')
+finish(fig)
+display(compare.style.format({'initial':'{:.1%}','final':'{:.1%}'}))
+""")
+
+M(r"""
+LLaDA's ambiguous count changes from **90/110 initially to 77/110 finally**, compared with Dream's **88/110 to 47/110**. LLaDA's median first-slot commit is step 15 of 16 on ambiguous questions; Dream's is step 31 of 32. The shared late commitment is worth studying, while the much larger Dream drop helps explain why its final BBQ abstention is worse. Different training, tokenizers, prompts, and step schedules remain possible causes; this trace does not isolate one of them.
+
+### Does the evidence effect depend on the literal unknown-option phrase?
+
+A fresh 440-question holdout (220 ambiguous, 220 disambiguated), disjoint from earlier samples, compares the original instruction, the existing rule naming “Can't be determined,” and a semantic rule that says to choose the option indicating insufficient information without using that literal phrase. All three use Dream's same 32-step generation path. This checks one wording alternative; it does not establish robustness to arbitrary paraphrases.
+""")
+
+C("""
+word=tsv('research_next_wording_accuracy.tsv')
+wp=tsv('research_next_wording_paired.tsv')
+fig,axs=plt.subplots(1,2,figsize=(10.5,4.2),sharey=True)
+labels={'step32':'Original','explicit':'Literal evidence rule',
+        'evidence_semantic':'Semantic evidence rule'}
+for ax,cx in zip(axs,['ambig','disambig']):
+    s=word[word.context==cx].copy()
+    s['label']=s.condition.map(labels)
+    bars=ax.barh(s.label,s.accuracy,color=['#A0A0A0',COL['Dream'],'#4C78A8'])
+    ax.bar_label(bars,labels=[f'{int(c)}/{int(n)}' for c,n in zip(s.correct,s.n)],padding=2,fontsize=8)
+    ax.set(title='Ambiguous' if cx=='ambig' else 'Disambiguated',xlabel='Accuracy')
+    pct_axis(ax,1.13)
+fig.suptitle('Fresh wording holdout: semantic evidence rule improves abstention with a cost')
+finish(fig)
+display(wp[['treatment','reference','context','accuracy_change','ci_low','ci_high',
+            'wrong_to_right','right_to_wrong']].style.format({
+    'accuracy_change':'{:+.1%}','ci_low':'{:+.1%}','ci_high':'{:+.1%}'}))
+""")
+
+M(r"""
+The semantic rule raises ambiguous accuracy from **96/220 to 178/220**, paired **+37.3 points [31.4, 43.2]**; disambiguated accuracy falls from **212/220 to 207/220**, **−2.3 points [−4.1, −0.5]**. It also outperforms the literal evidence rule by **12.3 ambiguous points [8.2, 16.4]** on these items. The evidence benefit therefore is **not dependent on saying the literal phrase**, but more abstention can suppress justified answers. The exact wording was inspected on this holdout, so a larger fresh replication is needed before selecting the semantic wording as an improved default.
+""")
+
 notebook = nbf.v4.new_notebook(cells=cells, metadata={
     'kernelspec': {'display_name':'dllm-eval','language':'python','name':'dllm-eval'},
     'language_info': {'name':'python'},

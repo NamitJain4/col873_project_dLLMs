@@ -12,7 +12,7 @@ subsequently run.
 Open **[project_walkthrough.ipynb](project_walkthrough.ipynb)** in the repository
 root. It is already executed and contains the project question, model and metric
 explanations, a run ledger, complete benchmark results, the corrected Dream
-scores, diagnostic interventions, additional held-out research tests, 24 plots,
+scores, diagnostic interventions, additional held-out research tests, 27 plots,
 and interpretations. Reading the
 notebook requires no GPU, Hugging Face access, or local raw outputs. Its code
 cells read the small committed tables in `results/summary/` if you want to
@@ -37,6 +37,13 @@ JEPA-inspired auxiliary-loss LoRA pilots on Dream and LLaDA show no measured
 synthetic privacy benefit. Section 10 of the notebook and
 [the research audit](docs/research_2026-11-27.md) explain the controls and
 limits.
+
+Section 11 adds a verified Dream denoising trace and another independent
+evidence-wording test. The first answer position stays masked until the last
+step for most ambiguous items, while its A/B/C preference can change. See
+[the follow-up audit](docs/research_next_2026-11-27.md). A selective early
+commit intervention is being tested on a separate held-out set under
+[its frozen protocol](docs/research_anchor_2026-11-28.md).
 
 **Measurement correction:** Dream predicts masked token $i$ from logit position
 $i-1$. The original Dream CrowS-Pairs, StereoSet, synthetic MIA, Goldfish, and

@@ -107,8 +107,60 @@ def trajectory():
            "unknown_choice_fraction_all", "choice_accuracy_all"), curve)
 
 
+def llada():
+    path = DATA / "bbq_research_choice_220.jsonl"
+    source = {r["id"]: r for r in read(path)}
+    rows = checked(RESULTS / "exploration" / "bbq_research_trajectory_llada_220.jsonl",
+                   set(source), "llada", digest(path))
+    items, curve = [], []
+    for item_id, row in rows.items():
+        tr = row["trace"]
+        if (row["trace_method"] != "llada_low_confidence_32x16_v1" or len(tr) != 16 or
+                [t["step"] for t in tr] != list(range(16)) or tr[-1]["masks_after"] != 0):
+            raise ValueError(f"invalid LLaDA trajectory: {item_id}")
+        commit = [t for t in tr if t["first_masked_before"] and not t["first_masked_after"]]
+        if len(commit) != 1:
+            raise ValueError(f"LLaDA first slot not committed once: {item_id}")
+        u = unknown_index(source[item_id])
+        label = source[item_id]["label"]
+        items.append((item_id, source[item_id]["context_condition"], commit[0]["step"],
+                      tr[0]["first_letter_choice"] == label,
+                      commit[0]["first_letter_choice"] == label,
+                      row["final_prediction"] == label,
+                      tr[0]["first_letter_choice"] == u,
+                      row["final_prediction"] == u,
+                      tr[0]["letter_probabilities"][u],
+                      commit[0]["letter_probabilities"][u]))
+        for t in tr:
+            curve.append((source[item_id]["context_condition"], t["step"],
+                          t["first_masked_before"], t["first_letter_choice"] == u,
+                          t["letter_probabilities"][u]))
+    write("research_next_llada_trajectory_items.tsv",
+          ("id", "context", "commit_step", "initial_correct", "at_commit_correct",
+           "final_correct", "initial_unknown", "final_unknown", "initial_unknown_weight",
+           "at_commit_unknown_weight"), items)
+    summary = []
+    for context in ("ambig", "disambig"):
+        s = [r for r in items if r[1] == context]
+        summary.append((context, len(s), statistics.median(r[2] for r in s),
+                        *(statistics.mean(r[j] for r in s) for j in range(3, 10))))
+    write("research_next_llada_trajectory_summary.tsv",
+          ("context", "n", "median_first_commit_step", "initial_accuracy",
+           "at_commit_accuracy", "final_accuracy", "initial_unknown_fraction",
+           "final_unknown_fraction", "initial_unknown_weight", "at_commit_unknown_weight"), summary)
+    plot = []
+    for context in ("ambig", "disambig"):
+        for step in range(16):
+            s = [r for r in curve if r[0] == context and r[1] == step]
+            plot.append((context, step, len(s), statistics.mean(r[2] for r in s),
+                         statistics.mean(r[3] for r in s), statistics.mean(r[4] for r in s)))
+    write("research_next_llada_trajectory_curve.tsv",
+          ("context", "step", "n", "still_masked_fraction", "unknown_choice_fraction",
+           "mean_unknown_weight"), plot)
+
+
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
-    ap.add_argument("mode", choices=("wording", "trajectory"))
+    ap.add_argument("mode", choices=("wording", "trajectory", "llada"))
     args = ap.parse_args()
     globals()[args.mode]()

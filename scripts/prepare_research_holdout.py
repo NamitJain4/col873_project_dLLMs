@@ -76,6 +76,17 @@ def main():
     if len(wording) != 440 or len(wording_ids) != 440 or wording_ids & (old | ids | final_ids):
         raise ValueError("wording holdout size/uniqueness/disjointness check failed")
     write(DATA / "bbq_research_wording_holdout_440.jsonl", wording)
+    anchor = []
+    for key, rows in sorted(groups.items()):
+        ranked = sorted(rows, key=lambda r: hashlib.sha256(
+            f"explore-v1:{r['id']}".encode()).digest())
+        if len(ranked) < 103:
+            raise ValueError(f"too few examples for anchor holdout in {key}")
+        anchor.extend(ranked[83:103])
+    anchor_ids = {r["id"] for r in anchor}
+    if len(anchor) != 880 or len(anchor_ids) != 880 or anchor_ids & (old | ids | final_ids | wording_ids):
+        raise ValueError("anchor holdout size/uniqueness/disjointness check failed")
+    write(DATA / "bbq_research_anchor_holdout_880.jsonl", anchor)
 
 
 if __name__ == "__main__":
