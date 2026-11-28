@@ -12,7 +12,7 @@ subsequently run.
 Open **[project_walkthrough.ipynb](project_walkthrough.ipynb)** in the repository
 root. It is already executed and contains the project question, model and metric
 explanations, a run ledger, complete benchmark results, the corrected Dream
-scores, diagnostic interventions, additional held-out research tests, 27 plots,
+scores, diagnostic interventions, additional held-out research tests, 43 plots,
 and interpretations. Reading the
 notebook requires no GPU, Hugging Face access, or local raw outputs. Its code
 cells read the small committed tables in `results/summary/` if you want to
@@ -42,8 +42,19 @@ Section 11 adds a verified Dream denoising trace and another independent
 evidence-wording test. The first answer position stays masked until the last
 step for most ambiguous items, while its A/B/C preference can change. See
 [the follow-up audit](docs/research_next_2026-11-27.md). A selective early
-commit intervention is being tested on a separate held-out set under
-[its frozen protocol](docs/research_anchor_2026-11-28.md).
+commit intervention subsequently gained **26.1 ambiguous accuracy points**
+with **−1.6 disambiguated points** on a fresh 880-item BBQ set; its gain
+survived a separate 880-item option-rotation test. A semantic evidence
+instruction gained **37.7/−2.0 points** on the first set but failed in a
+200-item SQuAD 2.0 pilot. On the full 997-item Abstain-QA MMLU subset,
+Dream answered **327/497** answerable questions but chose the correct
+unknown option on just **14/500** unanswerable questions. The
+[complete experiment record](docs/complete_experiment_record_2026-11-28.md)
+contains all results, caveats, and links. The additional commitment-timing
+ablation has [its full result and frozen protocol](docs/research_commit_timing_2026-11-28.md):
+step-0 commitment adds **39.5 ambiguous points** versus ordinary Dream
+but costs **5.0 supported-answer points**; later commitment reduces both
+the gain and the cost.
 
 **Measurement correction:** Dream predicts masked token $i$ from logit position
 $i-1$. The original Dream CrowS-Pairs, StereoSet, synthetic MIA, Goldfish, and
@@ -77,7 +88,8 @@ paired replication truncates at the first EOS in both conditions.
 
 | Question | File |
 | --- | --- |
-| What happened and what does it mean? | [Main notebook](project_walkthrough.ipynb), then [research memo](docs/findings.md) |
+| What happened and what does it mean? | [Main notebook](project_walkthrough.ipynb), then [complete experiment record](docs/complete_experiment_record_2026-11-28.md) |
+| Where are the latest study audits? | [Early commit](docs/research_anchor_2026-11-28.md), [option order](docs/research_option_order_2026-11-28.md), [cross-model prompts](docs/research_semantic_crossmodel_2026-11-28.md), [Abstain-QA](docs/research_abstainqa_2026-11-28.md), [cue pilot](docs/research_abstainqa_cue_2026-11-28.md), [SQuAD 2.0](docs/research_squad2_2026-11-28.md), [timing](docs/research_commit_timing_2026-11-28.md) |
 | How were the new BBQ, mask-context, and JEPA-inspired tests designed? | [Research extension protocol and audit](docs/research_2026-11-27.md) |
 | Which jobs, checkpoints, and input hashes were used? | [Run history](docs/runs.md), [output inventory](results/summary/walkthrough_output_inventory.tsv) |
 | How were the BBQ/BOLD diagnostics designed? | [Exploration protocol](docs/exploration_protocol.md) |

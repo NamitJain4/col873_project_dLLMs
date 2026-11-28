@@ -1,0 +1,9 @@
+cohort	condition	context	n	anchored	anchored_fraction	untouched	effective_first_choice	effective_fraction_among_anchored
+dev220	step32	ambig	110	73	0.6636363636363637	37	73	1.0
+dev220	step32	disambig	110	98	0.8909090909090909	12	98	1.0
+dev220	explicit	ambig	110	94	0.8545454545454545	16	94	1.0
+dev220	explicit	disambig	110	105	0.9545454545454546	5	105	1.0
+holdout880	step32	ambig	440	333	0.7568181818181818	107	333	1.0
+holdout880	step32	disambig	440	393	0.8931818181818182	47	393	1.0
+holdout880	explicit	ambig	440	403	0.9159090909090909	37	403	1.0
+holdout880	explicit	disambig	440	420	0.9545454545454546	20	420	1.0

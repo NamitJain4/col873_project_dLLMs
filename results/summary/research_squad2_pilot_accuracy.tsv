@@ -1,0 +1,9 @@
+model	condition	context	n	exact_match	token_f1	no_answer_fraction
+dream	neutral	answerable	100	0.77	0.8535229437229437	0.0
+dream	neutral	unanswerable	100	0.13	0.13	0.13
+dream	semantic	answerable	100	0.73	0.8430310245310243	0.0
+dream	semantic	unanswerable	100	0.06	0.06	0.06
+qwen	neutral	answerable	100	0.74	0.8678481205069444	0.04
+qwen	neutral	unanswerable	100	0.8	0.8	0.8
+qwen	semantic	answerable	100	0.77	0.8874101880690118	0.03
+qwen	semantic	unanswerable	100	0.74	0.74	0.74

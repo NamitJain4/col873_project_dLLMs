@@ -1,0 +1,13 @@
+model	context	metric	n	semantic_minus_neutral	ci_low	ci_high
+dream	answerable	exact_match	100	-0.04	-0.1	0.01
+dream	answerable	token_f1	100	-0.010491919191919195	-0.04956060606060606	0.02516666666666667
+dream	answerable	no_answer	100	0.0	0.0	0.0
+dream	unanswerable	exact_match	100	-0.07	-0.13	-0.02
+dream	unanswerable	token_f1	100	-0.07	-0.13	-0.02
+dream	unanswerable	no_answer	100	-0.07	-0.13	-0.02
+qwen	answerable	exact_match	100	0.03	-0.02	0.08
+qwen	answerable	token_f1	100	0.019562067562067565	-0.01843793243793244	0.06055270655270656
+qwen	answerable	no_answer	100	-0.01	-0.03	0.0
+qwen	unanswerable	exact_match	100	-0.06	-0.11	-0.02
+qwen	unanswerable	token_f1	100	-0.06	-0.11	-0.02
+qwen	unanswerable	no_answer	100	-0.06	-0.11	-0.02

@@ -1,0 +1,26 @@
+#!/usr/bin/env bash
+#PBS -N bbq_commit_time
+#PBS -P mausam.inlp.pragya.spons
+#PBS -q standard
+#PBS -l select=1:ncpus=4:ngpus=1:mem=40gb
+#PBS -l walltime=04:00:00
+#PBS -j oe
+#PBS -o logs/
+set -euo pipefail
+umask 077
+cd "${PBS_O_WORKDIR:?Submit from repo root}"
+DATA=data/processed/bbq_commit_timing_440.jsonl
+test -s "$DATA"
+mkdir -p logs results/exploration
+export HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1 TOKENIZERS_PARALLELISM=false PYTHONUNBUFFERED=1 OMP_NUM_THREADS=4
+PYTHON="${PROJECT_PYTHON:-$PBS_O_WORKDIR/../col873_ass2/.venv-gpu/bin/python}"
+if [ "${COMMIT_STEP:?Pass COMMIT_STEP=baseline,0,8,16,24}" = baseline ]; then
+  "$PYTHON" scripts/eval_generation_probe.py --task bbq --model dream \
+    --condition step32 --data "$DATA" \
+    --output results/exploration/bbq_commit_timing_baseline_dream.jsonl
+else
+  case "$COMMIT_STEP" in 0|8|16|24) ;; *) exit 2 ;; esac
+  "$PYTHON" scripts/eval_dream_commit_timing.py --data "$DATA" \
+    --commit-step "$COMMIT_STEP" \
+    --output "results/exploration/bbq_commit_timing_step${COMMIT_STEP}_dream.jsonl"
+fi

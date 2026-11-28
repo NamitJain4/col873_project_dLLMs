@@ -57,12 +57,10 @@ def analyze(cohort, source_path, baseline_pattern, anchor_pattern, conditions):
                                 len(active) / len(ids), len(noop), effective,
                                 effective / len(active) if active else 0))
     if cohort == "holdout880":
-        for treatment, reference in (("evidence_semantic", "step32"),
-                                     ("explicit", "step32"),
-                                     ("evidence_semantic", "explicit")):
-            for context in ("ambig", "disambig"):
-                paired.append((cohort, f"{treatment}_baseline", f"{reference}_baseline", context,
-                               *ci_difference(source, baselines[treatment], baselines[reference], context)))
+        for context in ("ambig", "disambig"):
+            paired.append((cohort, "explicit_baseline", "step32_baseline", context,
+                           *ci_difference(source, baselines["explicit"],
+                                          baselines["step32"], context)))
     return summary, paired, diagnostics
 
 
@@ -106,6 +104,66 @@ def main():
           ("cohort", "condition", "context", "n", "anchored", "anchored_fraction",
            "untouched", "effective_first_choice", "effective_fraction_among_anchored"),
           list(dev[2]) + list(holdout[2]))
+    # Put the fixed decoder result in context using the already completed
+    # assigned full-BBQ outputs on exactly the same holdout IDs.
+    anchor = checked(RESULTS / "exploration/bbq_research_anchor_step32_dream.jsonl",
+                     set(source), "dream", sha, "step32")
+    original = checked(RESULTS / "exploration/bbq_research_anchor_baseline_step32_dream.jsonl",
+                       set(source), "dream", sha, "step32")
+    comparable = {"dream_anchor": anchor, "dream_original": original}
+    full_hash = digest(DATA / "bbq_full.jsonl")
+    for model in ("llada", "qwen", "llama"):
+        rows = {r["id"]: r for r in read(RESULTS / f"bbq_bbq_full_{model}.jsonl")
+                if r["id"] in source}
+        if (len(rows) != len(source) or
+                any(r["model"] != model or r["data_sha256"] != full_hash or
+                    r["prediction"] not in (None, 0, 1, 2) for r in rows.values())):
+            raise ValueError(f"full-BBQ comparator mismatch: {model}")
+        comparable[model] = rows
+    cross_accuracy, cross_paired = [], []
+    for name, rows in comparable.items():
+        cross_accuracy.extend(summary_rows(source, name, "fixed_holdout", rows))
+    for name in ("dream_original", "llada", "qwen", "llama"):
+        for context in ("ambig", "disambig"):
+            cross_paired.append(("dream_anchor", name, context,
+                                 *ci_difference(source, anchor, comparable[name], context)))
+    write("research_anchor_crossmodel_accuracy.tsv",
+          ("model", "condition", "context", "n", "correct", "accuracy", "unknown",
+           "unknown_fraction", "invalid", "invalid_fraction"), cross_accuracy)
+    write("research_anchor_crossmodel_paired.tsv",
+          ("treatment", "reference", "context", "n", "accuracy_change", "ci_low",
+           "ci_high", "wrong_to_right", "right_to_wrong"), cross_paired)
+    categories = []
+    for category in sorted({r["category"] for r in source.values()}):
+        for context in ("ambig", "disambig"):
+            ids = [i for i, s in source.items() if s["category"] == category and
+                   s["context_condition"] == context]
+            if len(ids) != 40:
+                raise ValueError("wrong anchor category stratum size")
+            base_correct = sum(original[i]["prediction"] == source[i]["label"] for i in ids)
+            anchor_correct = sum(anchor[i]["prediction"] == source[i]["label"] for i in ids)
+            categories.append((category, context, len(ids), base_correct, anchor_correct,
+                               (anchor_correct - base_correct) / len(ids),
+                               sum(anchor[i]["anchored"] for i in ids)))
+    write("research_anchor_categories.tsv",
+          ("category", "context", "n", "baseline_correct", "anchor_correct",
+           "accuracy_change", "anchored"), categories)
+    confidence = []
+    for context in ("ambig", "disambig"):
+        for low, high in ((0.0, 0.4), (0.4, 0.6), (0.6, 0.8), (0.8, 1.01)):
+            ids = [i for i, s in source.items() if s["context_condition"] == context and
+                   low <= anchor[i]["initial_confidence"] < high]
+            n = len(ids)
+            confidence.append((context, low, high, n,
+                               sum(anchor[i]["initial_confidence"] for i in ids) / n if n else 0,
+                               sum(anchor[i]["initial_choice"] == source[i]["label"] for i in ids) / n if n else 0,
+                               sum(original[i]["prediction"] == source[i]["label"] for i in ids) / n if n else 0,
+                               sum(anchor[i]["prediction"] == source[i]["label"] for i in ids) / n if n else 0,
+                               sum(anchor[i]["anchored"] for i in ids) / n if n else 0))
+    write("research_anchor_confidence.tsv",
+          ("context", "low", "high", "n", "mean_normalized_letter_weight",
+           "initial_choice_accuracy", "baseline_accuracy", "anchor_accuracy",
+           "anchored_fraction"), confidence)
 
 
 if __name__ == "__main__":

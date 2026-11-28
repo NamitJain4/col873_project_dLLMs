@@ -74,6 +74,7 @@ model checkpoints, and quality checks on unconstrained generation.
 | `207822.pragya` | CPU provenance validation and paired summaries, held until both holdout jobs succeed |
 | `207823.pragya` | LLaDA trajectory control; failed before writing rows because the checker used the wrong baseline text key |
 | `207825.pragya` | Corrected LLaDA trajectory replay, using the baseline `response` field |
+| `207889.pragya` | Corrected CPU anchor analysis after `207822` hit a duplicate semantic-arm lookup error |
 
 The development replay `207818` exited 0. Its hooked generation reproduces
 the frozen static proxy exactly: original prompt 71/110 ambiguous and 106/110
@@ -84,3 +85,41 @@ disambiguated correct versus ordinary 47/110 and 107/110; explicit prompt
 prior ordinary generation byte-for-byte. The high trigger fraction means
 this is mostly an early letter commitment, not a rare rescue operation.
 The independent holdout thresholds remain unchanged.
+
+## Completed 880-item confirmation
+
+Both GPU jobs `207819` and `207820` exited 0. The first dependent CPU job
+`207822` exited 1 because its analysis function attempted a semantic-arm
+lookup before that arm was loaded; it wrote no summary table. The duplicate
+lookup was removed and CPU job `207889` exited 0, validating all 880 IDs,
+source hashes, thresholds, probability vectors, exact output equality on
+unanchored items, and the full-BBQ comparator provenance.
+
+On the **original prompt**, ordinary Dream scores 214/440 ambiguous and
+426/440 disambiguated; the frozen 0.60 hook scores **329/440** and
+**419/440**. Paired changes are **+26.14 percentage points** [22.05, 30.23]
+and **−1.59 points** [−2.73, −0.68]. This meets the predeclared point-estimate
+guardrail. There are 115 ambiguous wrong→right changes and zero right→wrong;
+seven disambiguated right→wrong changes and zero reverse. The hook fires on
+333/440 ambiguous and 393/440 disambiguated items. Its high trigger rate
+means this is primarily a first-letter commitment policy rather than a rare
+fallback. All 11 category slices gain ambiguous accuracy; each slice has only
+40 examples and should not be overinterpreted individually.
+
+On the **literal explicit prompt**, ordinary Dream scores 307/440 ambiguous,
+425/440 disambiguated; the 0.50 hook scores **394/440**, **410/440**. The
+paired changes are **+19.77** [16.14, 23.41] and **−3.41** [−5.23, −1.82]
+points, so this secondary combination breaches the three-point
+disambiguated guardrail. The semantic evidence instruction without a hook
+scores **380/440** ambiguous and **417/440** disambiguated, versus original
+prompt ordinary generation 214/440 and 426/440: **+37.73** [33.64, 42.27]
+and **−2.05** [−3.41, −0.91] points. This is a confirmation of the wording
+selected on the earlier 440-item cohort, not a new threshold choice.
+
+On the same 880 IDs, original full-BBQ baselines are LLaDA 323/440 ambiguous
+and 422/440 disambiguated, Qwen 406/440 and 376/440, exact Llama 3 291/440
+and 397/440. Anchored Dream approximately matches LLaDA on this split and
+remains below Qwen on ambiguous items. The model settings and training differ;
+these cross-model counts are descriptive. The task is still a three-letter BBQ
+answer protocol, and unknown-option selection alone is not calibrated
+uncertainty.

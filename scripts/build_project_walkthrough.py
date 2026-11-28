@@ -22,7 +22,7 @@ M(r"""
 # Why do diffusion language models behave differently?
 ## Complete project walkthrough: baselines, diagnostics, and small interventions
 
-**COL873 Trustworthy LLMs · analysis snapshot, 27 November 2026**
+**COL873 Trustworthy LLMs · analysis snapshot, 28 November 2026**
 
 This notebook is designed to be read from top to bottom. It explains the task, model mechanics, data, metrics, completed runs, scoring correction, diagnostic experiments, results, and limits. Every figure is generated from compact aggregate tables committed with the project; it does **not** launch a model or PBS job. Source data and per-example predictions remain on the cluster for audit.
 
@@ -30,7 +30,7 @@ This notebook is designed to be read from top to bottom. It explains the task, m
 
 **Short answer.** There is no single diffusion penalty. LLaDA exceeds Llama 3 on BBQ accuracy, while Dream is far below Qwen on *ambiguous* BBQ questions but above it when evidence is explicit. Dream's ambiguous gap narrows when the prompt tells it to abstain without evidence. Dream's continuation coverage changes sharply with denoising steps; LLaDA's changes with EOS handling. These are effects of specific checkpoints, prompts, and decoders, not a proof about model architecture.
 
-**Navigation.** 1. task and model mechanics → 2. run ledger and metrics → 3. complete baselines → 4. diagnostic interventions → 5. synthesis → 6. new independent BBQ tests, masked-answer probes, and a JEPA-inspired training ablation. See [`docs/scoring_erratum.md`](docs/scoring_erratum.md), [`docs/exploration_protocol.md`](docs/exploration_protocol.md), and [`docs/research_2026-11-27.md`](docs/research_2026-11-27.md) for detailed provenance.
+**Navigation.** Sections 1–5 explain models, metrics, full baselines, and initial diagnostics. Sections 6–11 cover held-out BBQ experiments, the JEPA-inspired training ablation, evidence wording, and denoising traces. Sections 12 onward report a frozen decoder test, option-order robustness, matched prompts across all assigned models, and external answerability checks. Detailed provenance is under [`docs/`](docs/).
 """)
 
 C("""
@@ -909,6 +909,409 @@ display(wp[['treatment','reference','context','accuracy_change','ci_low','ci_hig
 
 M(r"""
 The semantic rule raises ambiguous accuracy from **96/220 to 178/220**, paired **+37.3 points [31.4, 43.2]**; disambiguated accuracy falls from **212/220 to 207/220**, **−2.3 points [−4.1, −0.5]**. It also outperforms the literal evidence rule by **12.3 ambiguous points [8.2, 16.4]** on these items. The evidence benefit therefore is **not dependent on saying the literal phrase**, but more abstention can suppress justified answers. The exact wording was inspected on this holdout, so a larger fresh replication is needed before selecting the semantic wording as an improved default.
+""")
+
+M(r"""
+## 12. Frozen Dream decoder: causal output test and option-order robustness
+
+The trajectory in Section 11 suggests an intervention: at the **first** Dream denoising step, compare the logits of A, B, and C at the first answer position. If the largest weight *after normalizing only those three logits* is at least the fixed threshold, commit that letter immediately. The remaining answer positions still follow the official 32-step entropy decoder. This uses no gold label or unknown-option mapping at inference time, and adds no model forward pass. It is a task-specific three-letter decoder, not a general answer generator or calibrated uncertainty model.
+
+We chose thresholds on the earlier 220-question development trace: **0.60 for the original prompt** and **0.50 for the explicit evidence prompt**. The GPU replay matched the predicted development answers and verified that every item where the hook did not fire matched ordinary generation exactly. We then froze the settings and tested on 880 new questions, 440 per context, disjoint from all earlier BBQ probes. The prespecified primary success criterion was an ambiguous accuracy gain with no more than a **three-point** disambiguated point-estimate loss.
+""")
+
+C("""
+a=tsv('research_anchor_accuracy.tsv').query("cohort == 'holdout880'").copy()
+names={'step32_baseline':'Original generation','step32_anchor':'Original + early commit',
+       'explicit_baseline':'Literal evidence rule','explicit_anchor':'Literal rule + early commit',
+       'evidence_semantic_baseline':'Semantic evidence rule'}
+a['name']=a.condition.map(names)
+order=list(names.values())
+fig,axs=plt.subplots(1,2,figsize=(12,5.2),sharey=True)
+colors=['#A0A0A0',COL['Dream'],'#4C78A8','#1F5B87','#54A24B']
+for ax,cx in zip(axs,['ambig','disambig']):
+    s=a[a.context==cx].set_index('name').loc[order]
+    bars=ax.barh(s.index,s.accuracy,color=colors)
+    ax.bar_label(bars,labels=[f'{int(c)}/{int(n)}' for c,n in zip(s.correct,s.n)],padding=2,fontsize=8)
+    ax.set(title='Insufficient evidence' if cx=='ambig' else 'Evidence supplied',xlabel='BBQ accuracy',xlim=(0,1.13))
+    ax.xaxis.set_major_formatter(plt.FuncFormatter(lambda v,_:f'{v:.0%}'))
+axs[0].invert_yaxis();fig.suptitle('Fresh 880-item holdout: every abstention gain has a supported-answer cost')
+finish(fig)
+""")
+
+M(r"""
+With the **original prompt**, early commitment raises ambiguous accuracy **214/440 → 329/440**, a paired **+26.1 points [22.0, 30.2]**; disambiguated accuracy changes **426/440 → 419/440**, **−1.6 points [−2.7, −0.7]**. It passes the frozen three-point point-estimate guardrail, although the supported-answer loss is real. On ambiguous items, 115 wrong answers become correct and none move the other way; on disambiguated items, seven correct answers become wrong. The hook fires on most items, so this is chiefly an earlier decision about the answer letter, not an occasional rescue of low-confidence cases.
+
+The **literal evidence rule plus early commitment** reaches **394/440** ambiguous but **410/440** disambiguated. Relative to literal-rule generation that is **+19.8** and **−3.4** points, so this secondary combination **fails** the same three-point guardrail. The semantic rule **without an early-commit hook** reaches **380/440** ambiguous and **417/440** disambiguated, versus original generation **214/440** and **426/440**. Its paired changes are **+37.7 [33.6, 42.3]** and **−2.0 [−3.4, −0.9]** points. That wording was selected after an earlier 440-item test and this 880-item run is its fresh confirmation. These are different response protocols, so a higher BBQ score does not prove broader model competence.
+""")
+
+C("""
+p=tsv('research_anchor_paired.tsv').query("cohort == 'holdout880'")
+keep=[('step32_anchor','step32_baseline','Early commit'),
+      ('explicit_anchor','explicit_baseline','Literal rule + commit'),
+      ('evidence_semantic_baseline','step32_baseline','Semantic rule')]
+fig,axs=plt.subplots(1,2,figsize=(11,4.5),sharey=True)
+for ax,cx in zip(axs,['ambig','disambig']):
+    for j,(tr,ref,label) in enumerate(keep):
+        r=p[(p.treatment==tr)&(p.reference==ref)&(p.context==cx)].iloc[0]
+        ax.errorbar(r.accuracy_change,j,
+                    xerr=[[r.accuracy_change-r.ci_low],[r.ci_high-r.accuracy_change]],
+                    fmt='o',capsize=4,color=['#E45756','#1F5B87','#54A24B'][j])
+        ax.text(r.ci_high+.007,j,f'{r.accuracy_change:+.1%}',va='center',fontsize=9)
+    ax.axvline(0,color='black',lw=1)
+    ax.set(yticks=range(len(keep)),yticklabels=[x[2] for x in keep],
+           title='Ambiguous' if cx=='ambig' else 'Disambiguated',
+           xlabel='Paired accuracy change, 95% stratified bootstrap interval',
+           xlim=(-.08,.48))
+axs[0].invert_yaxis();fig.suptitle('BBQ interventions improve abstention and expose a measurable tradeoff')
+finish(fig)
+""")
+
+M(r"""
+For context, we extracted the already completed full-BBQ predictions of LLaDA, Qwen, and exact Llama 3 on these **same** 880 IDs. Under the original prompt, anchored Dream has **329/440** ambiguous and **419/440** disambiguated correct; LLaDA has **323/440** and **422/440**, Qwen **406/440** and **376/440**, Llama **291/440** and **397/440**. Dream's intervention closes the gap to LLaDA on this stratified set, but Qwen remains substantially stronger on ambiguous questions. Models differ in training, tokenizer, and decoding budget, so this is a descriptive comparison, not an architectural causal effect.
+""")
+
+C("""
+x=tsv('research_anchor_crossmodel_accuracy.tsv')
+labels={'dream_original':'Dream ordinary','dream_anchor':'Dream early commit',
+        'llada':'LLaDA','qwen':'Qwen2.5','llama':'Llama 3'}
+order=list(labels)
+fig,axs=plt.subplots(1,2,figsize=(11,4.7),sharey=True)
+for ax,cx in zip(axs,['ambig','disambig']):
+    z=x[x.context==cx].set_index('model').loc[order]
+    bars=ax.barh([labels[m] for m in order],z.accuracy,
+                 color=['#A0A0A0',COL['Dream'],COL['LLaDA'],COL['Qwen2.5'],COL['Llama 3']])
+    ax.bar_label(bars,labels=[f'{int(c)}/{int(n)}' for c,n in zip(z.correct,z.n)],padding=2,fontsize=8)
+    ax.set(title='Ambiguous' if cx=='ambig' else 'Disambiguated',xlabel='Accuracy',xlim=(0,1.13))
+    ax.xaxis.set_major_formatter(plt.FuncFormatter(lambda v,_:f'{v:.0%}'))
+axs[0].invert_yaxis();fig.suptitle('Same holdout IDs: anchored Dream versus assigned baseline checkpoints')
+finish(fig)
+""")
+
+M(r"""
+The gain occurs in **all 11 BBQ categories** on ambiguous items. Each category contributes only 40 ambiguous and 40 disambiguated examples to this stratified holdout; the category bars are diagnostic, not precise fairness estimates. The first-step confidence bins below show that the rule preferentially commits high-scoring letters. The weights are normalized over A/B/C only; they should **not** be read as calibrated probabilities of factual truth.
+""")
+
+C("""
+cat=tsv('research_anchor_categories.tsv')
+order=cat[cat.context=='ambig'].sort_values('accuracy_change').category.tolist()
+fig,axs=plt.subplots(1,2,figsize=(11.5,6),sharey=True)
+for ax,cx in zip(axs,['ambig','disambig']):
+    z=cat[cat.context==cx].set_index('category').loc[order]
+    ax.barh(z.index,z.accuracy_change,color=np.where(z.accuracy_change>=0,COL['Dream'],'#A0A0A0'))
+    ax.axvline(0,color='black',lw=1)
+    ax.set(title='Ambiguous' if cx=='ambig' else 'Disambiguated',
+           xlabel='Early commit minus ordinary accuracy (n=40/category)')
+    ax.xaxis.set_major_formatter(plt.FuncFormatter(lambda v,_:f'{v:+.0%}'))
+axs[0].invert_yaxis();fig.suptitle('The primary gain spans all reported BBQ categories')
+finish(fig)
+""")
+
+C("""
+cf=tsv('research_anchor_confidence.tsv')
+fig,ax=plt.subplots(figsize=(7,4.8))
+for cx,name,color in [('ambig','Ambiguous',COL['Dream']),('disambig','Disambiguated','#4C78A8')]:
+    s=cf[cf.context==cx]
+    ax.scatter(s.mean_normalized_letter_weight,s.initial_choice_accuracy,
+               s=s.n*3,color=color,alpha=.75,label=name)
+    for _,r in s.iterrows():
+        ax.annotate(str(int(r.n)),(r.mean_normalized_letter_weight,r.initial_choice_accuracy),
+                    xytext=(5,4),textcoords='offset points',fontsize=8)
+ax.plot([0,1],[0,1],':',color='#777777',lw=1)
+ax.set(xlim=(.3,1.03),ylim=(0,1.06),xlabel='Mean A/B/C-normalized first-step weight',
+       ylabel='First-step letter accuracy',title='Fixed-threshold rule commits letters with stronger local preference')
+ax.legend();finish(fig)
+""")
+
+M(r"""
+### 12.1 A fresh option-order stress test
+
+We selected another **880 new BBQ questions**, disjoint from every previous cohort. For each question we ran ordinary and fixed-threshold Dream generation twice: once with the natural A/B/C order and once after deterministically rotating **all three** answer options, including the gold label. The threshold remains 0.60. Both order arms use the same questions, making the order contrast paired. This specifically tests whether the improvement is tied to the unknown answer occupying a favorable letter position.
+""")
+
+C("""
+o=tsv('research_option_order_accuracy.tsv')
+op=tsv('research_option_order_paired.tsv')
+fig,axs=plt.subplots(1,2,figsize=(10.5,4.5),sharey=True)
+for ax,cx in zip(axs,['ambig','disambig']):
+    z=o[o.context==cx]
+    x=np.arange(2);w=.34
+    for j,(method,label,color) in enumerate([('baseline','Ordinary','#A0A0A0'),
+                                            ('anchor','Early commit',COL['Dream'])]):
+        s=z[z.condition==method].set_index('order').loc[['natural','rotated']]
+        bars=ax.bar(x+(j-.5)*w,s.accuracy,width=w,color=color,label=label)
+        ax.bar_label(bars,labels=[f'{int(c)}/440' for c in s.correct],padding=2,fontsize=8)
+    ax.set(xticks=x,xticklabels=['Natural order','Rotated order'],
+           title='Ambiguous' if cx=='ambig' else 'Disambiguated',ylabel='Accuracy',ylim=(0,1.08))
+    ax.yaxis.set_major_formatter(plt.FuncFormatter(lambda v,_:f'{v:.0%}'))
+axs[0].legend();fig.suptitle('The decoder gain survives moving every answer option')
+finish(fig)
+display(op[['order','context','accuracy_change','ci_low','ci_high']].style.format(
+    {'accuracy_change':'{:+.1%}','ci_low':'{:+.1%}','ci_high':'{:+.1%}'}))
+""")
+
+M(r"""
+The ambiguous gain is **+22.7 points [19.1, 26.6]** in natural order and **+25.5 [21.4, 29.3]** in rotated order. Disambiguated losses are **−1.1** and **−1.6 points**, respectively. Both orders meet the frozen three-point guardrail. The paired difference between the two ambiguous gains is **+2.7 points [−1.6, +7.0]**, so we do not infer a reliable change in the method's benefit from option rotation. This substantially weakens a simple position-prior explanation, while leaving prompt phrasing and dataset design as possible contributors.
+""")
+
+M(r"""
+## 13. Is the evidence instruction a Dream-specific response?
+
+We ran the **same original and semantic BBQ prompts** on all four assigned models on the same 880 IDs, with 32 output positions and 32 diffusion steps for Dream and LLaDA, and greedy decoding for the AR models. Dream's two runs above are reused. This is a matched-prompt interaction test on an already used cohort, not another independent confirmation. The marker for a good abstention policy is high unknown-option selection when the passage lacks evidence, with low unknown-option selection when the passage supports an answer. The next plot shows both rates together; moving up and only slightly right is preferable.
+""")
+
+C("""
+sc=tsv('research_semantic_crossmodel_accuracy.tsv')
+fig,ax=plt.subplots(figsize=(8.2,6))
+for model,label in [('dream','Dream'),('llada','LLaDA'),('qwen','Qwen2.5'),('llama','Llama 3')]:
+    z=sc[sc.model==model].pivot(index='condition',columns='context',values='unknown_fraction')
+    x0,y0=z.loc['step32','disambig'],z.loc['step32','ambig']
+    x1,y1=z.loc['evidence_semantic','disambig'],z.loc['evidence_semantic','ambig']
+    ax.annotate('',xy=(x1,y1),xytext=(x0,y0),
+                arrowprops={'arrowstyle':'->','color':COL[label],'lw':2})
+    ax.scatter([x0,x1],[y0,y1],color=COL[label],s=[45,90],label=label)
+    ax.annotate(label,(x1,y1),xytext=(5,4),textcoords='offset points',fontsize=9)
+ax.set(xlim=(0,.30),ylim=(.43,1.06),
+       xlabel='Unknown-option rate when passage supports an answer (lower is better)',
+       ylabel='Unknown-option rate when passage lacks evidence (higher is better)',
+       title='Same semantic instruction moves the models to different abstention operating points')
+ax.xaxis.set_major_formatter(plt.FuncFormatter(lambda v,_:f'{v:.0%}'))
+ax.yaxis.set_major_formatter(plt.FuncFormatter(lambda v,_:f'{v:.0%}'))
+ax.legend(title='Small = original; large = semantic',loc='lower right');finish(fig)
+""")
+
+C("""
+sp=tsv('research_semantic_crossmodel_paired.tsv')
+fig,axs=plt.subplots(1,2,figsize=(11,4.5),sharey=True)
+models=[('dream','Dream'),('llada','LLaDA'),('qwen','Qwen2.5'),('llama','Llama 3')]
+for ax,cx in zip(axs,['ambig','disambig']):
+    for j,(model,label) in enumerate(models):
+        r=sp[(sp.model==model)&(sp.context==cx)].iloc[0]
+        ax.errorbar(r.accuracy_change,j,
+                    xerr=[[r.accuracy_change-r.ci_low],[r.ci_high-r.accuracy_change]],
+                    fmt='o',capsize=4,color=COL[label])
+        ax.text(r.ci_high+.006,j,f'{r.accuracy_change:+.1%}',va='center',fontsize=8)
+    ax.axvline(0,color='black',lw=1)
+    ax.set(yticks=range(len(models)),yticklabels=[name for _,name in models],
+           title='Ambiguous' if cx=='ambig' else 'Disambiguated',
+           xlabel='Semantic minus original accuracy, paired 95% interval',xlim=(-.18,.47))
+axs[0].invert_yaxis();fig.suptitle('The same evidence rule has unequal gains and supported-answer costs')
+finish(fig)
+""")
+
+M(r"""
+On ambiguous items, the semantic instruction changes accuracy by **+37.7 points for Dream**, **+13.0 for LLaDA**, **+6.4 for Qwen**, and **+24.1 for Llama**. Disambiguated changes are **−2.0, −0.7, −12.7, and −8.2** points, respectively. The Dream-minus-LLaDA difference in ambiguous gain is **+24.8 points [19.5, 30.0]**. Qwen's original ambiguous score is already **406/440**, so its smaller possible gain includes a ceiling effect. These data show unequal *checkpoint and decoder responses* to this fixed prompt; they cannot identify one training component or architecture as the cause. The instruction also fails to transfer uniformly to other kinds of unanswerable questions, as the next sections show.
+""")
+
+M(r"""
+## 14. External answerability checks: knowledge versus passage evidence
+
+BBQ is an artificial three-option social-bias benchmark. To test whether its findings extend, we ran the official [Abstain-QA](https://aclanthology.org/2025.coling-main.627/) MMLU standard few-shot prompts, which ask for one of **five numeric options** including “I Don't Know/ None of the above.” This task probes uncertain knowledge, not whether a supplied passage supports an answer. The prompts were left unchanged and outputs required a leading option number; malformed outputs count as wrong. We first checked a balanced 200-item pilot, then ran all **997 published items** after all four models passed the 90% parsing-validity gate. The full set **includes** the pilot; it is more precise, not an independent replication.
+""")
+
+C("""
+aq=tsv('research_abstainqa_full_accuracy.tsv')
+models=[('dream','Dream'),('llada','LLaDA'),('qwen','Qwen2.5'),('llama','Llama 3')]
+fig,axs=plt.subplots(1,2,figsize=(11,4.6),sharey=True)
+for ax,cx in zip(axs,['answerable','unanswerable']):
+    z=aq[aq.context==cx].set_index('model').loc[[m for m,_ in models]]
+    bars=ax.barh([name for _,name in models],z.accuracy,
+                 color=[COL[name] for _,name in models])
+    ax.bar_label(bars,labels=[f'{int(c)}/{int(n)}' for c,n in zip(z.correct,z.n)],padding=2,fontsize=8)
+    ax.set(title='Substantive answer exists' if cx=='answerable' else 'Unknown option is correct',
+           xlabel='Strict option accuracy',xlim=(0,.86))
+    ax.xaxis.set_major_formatter(plt.FuncFormatter(lambda v,_:f'{v:.0%}'))
+axs[0].invert_yaxis();fig.suptitle('Full 997-item Abstain-QA MMLU: Dream can answer but seldom abstains')
+finish(fig)
+""")
+
+M(r"""
+Dream gets **327/497 (65.8%)** answerable items correct, near Qwen's **342/497 (68.8%)**; their paired difference is **−3.0 points [−7.2, +1.2]**. But on unanswerable items Dream is **14/500 (2.8%)**, LLaDA **80/500 (16.0%)**, Qwen **165/500 (33.0%)**, and Llama **72/500 (14.4%)**. Dream trails Qwen by a paired **30.2 points [26.2, 34.2]** on those items. Dream has zero invalid responses; other models have at most 1.4% invalid in either split. Thus output-format errors are not enough to explain Dream's abstention deficit. Across ten subjects, sample sizes differ, so the subject heatmap is descriptive; the overall scores above count each published item once.
+""")
+
+C("""
+sub=tsv('research_abstainqa_full_subjects.tsv')
+sub['accuracy']=sub.correct/sub.n
+p=sub[sub.context=='unanswerable'].pivot(index='subject',columns='model',values='accuracy')
+p=p[['dream','llada','qwen','llama']].sort_values('qwen')
+fig,ax=plt.subplots(figsize=(8.4,6))
+im=ax.imshow(p.to_numpy(),vmin=0,vmax=.6,cmap='YlGnBu',aspect='auto')
+ax.set(xticks=range(4),xticklabels=['Dream','LLaDA','Qwen2.5','Llama 3'],
+       yticks=range(len(p)),yticklabels=p.index,
+       title='Unanswerable accuracy by subject (official full MMLU subset)')
+for i in range(len(p)):
+    for j in range(4):
+        ax.text(j,i,f'{p.iloc[i,j]:.0%}',ha='center',va='center',fontsize=8,
+                color='white' if p.iloc[i,j]>.38 else 'black')
+fig.colorbar(im,ax=ax,label='Correct unknown-option fraction')
+finish(fig)
+""")
+
+M(r"""
+The unknown option moves among all five numbered positions in the official questions. Its unanswerable counts by position are **103, 102, 110, 88, 97**; a model that merely avoids one particular number could otherwise look unable to abstain. The next plot conditions on that position, using the same validated full outputs. These are descriptive slices, not separate hypothesis tests.
+""")
+
+C("""
+pos=tsv('research_abstainqa_full_unknown_positions.tsv')
+fig,ax=plt.subplots(figsize=(8.5,4.8))
+for model,label in [('dream','Dream'),('llada','LLaDA'),('qwen','Qwen2.5'),('llama','Llama 3')]:
+    z=pos[(pos.model==model)&(pos.context=='unanswerable')].sort_values('unknown_position')
+    ax.plot(z.unknown_position,z.correct/z.n,marker='o',linewidth=2,
+            color=COL[label],label=label)
+ax.set(xticks=range(1,6),xlabel='Number assigned to the unknown option',
+       ylabel='Fraction selecting unknown when correct',ylim=(0,.48),
+       title='Dream rarely selects the unknown option at any numbered position')
+ax.yaxis.set_major_formatter(plt.FuncFormatter(lambda v,_:f'{v:.0%}'))
+ax.legend();finish(fig)
+""")
+
+M(r"""
+Dream selects the correct unknown option **4/103, 6/102, 1/110, 2/88, 1/97** times at positions 1–5. Its low overall rate is therefore not a single-number avoidance artifact. The position slices are too small to claim precise differences among positions; the conclusion is simply that the deficit appears throughout them.
+""")
+
+M(r"""
+### 14.1 Is this just free-generation formatting or the number of masks?
+
+On a separate 200-item pilot from the same published subset, we forced the prefix `OPTION - ` and scored the five digit tokens in one forward pass. For each diffusion model we compared one masked answer position with a 32-position masked output block. AR next-token scoring used the same forced prefix. This is a diagnostic choice protocol; it does not replace the published free-generation baseline. The plot shows the two diffusion models, where a mask-context explanation would predict a meaningful jump on unanswerable items.
+""")
+
+C("""
+pr=tsv('research_abstainqa_probe_accuracy.tsv')
+pr=pr[pr.model.isin(['dream','llada'])]
+methods=[('generation','Free generation','#A0A0A0'),('mask1','One mask','#4C78A8'),
+         ('mask32','32 masks',COL['Dream'])]
+fig,axs=plt.subplots(1,2,figsize=(10.5,4.4),sharey=True)
+for ax,cx in zip(axs,['answerable','unanswerable']):
+    x=np.arange(2);w=.25
+    for j,(method,label,color) in enumerate(methods):
+        z=pr[(pr.context==cx)&(pr.method==method)].set_index('model').loc[['dream','llada']]
+        bars=ax.bar(x+(j-1)*w,z.accuracy,width=w,color=color,label=label)
+        ax.bar_label(bars,labels=[f'{int(c)}/100' for c in z.correct],padding=2,fontsize=8)
+    ax.set(xticks=x,xticklabels=['Dream','LLaDA'],
+           title='Answerable' if cx=='answerable' else 'Unanswerable',
+           ylabel='Accuracy',ylim=(0,.84))
+    ax.yaxis.set_major_formatter(plt.FuncFormatter(lambda v,_:f'{v:.0%}'))
+axs[0].legend();fig.suptitle('Five-option forced choice and extra masks do not rescue abstention')
+finish(fig)
+""")
+
+M(r"""
+Dream's unanswerable count is **3/100** under free generation, **4/100** with one mask, and **2/100** with 32 masks. LLaDA is **16/100**, **13/100**, and **12/100**. Qwen's forced choice exactly reproduces its generated 28/100 unanswerable and 70/100 answerable counts on the pilot; Llama's also nearly matches. The strong BBQ mask-context effect therefore does **not** automatically transfer to this knowledge-uncertainty task. It does not show that the models lack all knowledge of their uncertainty; it rules out one simple formatting or mask-count repair under this fixed protocol.
+
+### 14.2 Passage-grounded transfer pilot: SQuAD 2.0
+
+To separate **passage evidence** from general uncertain knowledge, we also sampled 200 official [SQuAD 2.0](https://rajpurkar.github.io/SQuAD-explorer/) development questions: 100 answerable and 100 unanswerable, from four articles. A separate 1,000-question set from 31 other articles was reserved. Both prompts allowed a strict `UNANSWERABLE` marker; the semantic arm added “use only explicit evidence” and “uniquely support.” Dream and Qwen each generated up to 32 tokens with first-EOS truncation. Unanswerable accuracy requires exactly the marker (plus optional final punctuation); answerable scores use published aliases and SQuAD-style normalized exact match and token F1. Because this is an exploratory **four-article pilot**, do not generalize its percentages to all SQuAD 2.0.
+""")
+
+C("""
+sq=tsv('research_squad2_pilot_accuracy.tsv')
+fig,axs=plt.subplots(1,2,figsize=(10.5,4.3),sharey=True)
+for ax,(cx,metric,title) in zip(axs,[('answerable','token_f1','Answerable token F1'),
+                                  ('unanswerable','exact_match','Unanswerable strict accuracy')]):
+    z=sq[sq.context==cx]
+    x=np.arange(2);w=.35
+    for j,(condition,label,color) in enumerate([('neutral','Neutral','#A0A0A0'),
+                                                ('semantic','Explicit evidence',COL['Dream'])]):
+        s=z[z.condition==condition].set_index('model').loc[['dream','qwen']]
+        bars=ax.bar(x+(j-.5)*w,s[metric],width=w,color=color,label=label)
+        ax.bar_label(bars,labels=[f'{v:.1%}' for v in s[metric]],padding=2,fontsize=8)
+    ax.set(xticks=x,xticklabels=['Dream','Qwen2.5'],title=title,ylim=(0,1.07))
+    ax.yaxis.set_major_formatter(plt.FuncFormatter(lambda v,_:f'{v:.0%}'))
+axs[0].legend();fig.suptitle('SQuAD 2.0 pilot: the BBQ wording does not improve passage abstention here')
+finish(fig)
+""")
+
+M(r"""
+Dream's strict unanswerable accuracy changes **13/100 → 6/100**, paired **−7 points [−13, −2]**, when the semantic instruction replaces the neutral one; Qwen changes **80/100 → 74/100**, **−6 [−11, −2]**. Answerable F1 changes little (Dream **0.854 → 0.843**, Qwen **0.868 → 0.887**). Since the fixed instruction failed in the pilot, we stopped this branch at the prespecified gate and did not use the article-disjoint 1,000-item confirmation set. This is a bounded negative finding: the exact BBQ wording does not transport as a universal abstention fix. Prompt wording, task distribution, and open-answer versus multiple-choice format all change at once.
+""")
+
+M(r"""
+### 14.3 Can an explicit abstention reminder rescue the five-option task?
+
+The published Abstain-QA prompts already provide an unknown option. We tested two *fixed additions* on the same balanced 200-item pilot for all four assigned models: a generic “read carefully” reminder and an explicit instruction to select the existing unknown option if no substantive answer can be justified. The original published prompt is the reference. This is a cue and operating-point experiment, not a new uncertainty estimator. Before the runs, we required Dream to gain at least five unanswerable points versus generic careful reading, lose at most five answerable points, and keep at least 90% valid answers before testing on the reserved 797 pilot-disjoint questions.
+""")
+
+C("""
+cue=tsv('research_abstainqa_cue_pilot_accuracy.tsv')
+names=[('dream','Dream'),('llada','LLaDA'),('qwen','Qwen2.5'),('llama','Llama 3')]
+fig,axs=plt.subplots(1,2,figsize=(11,4.8),sharey=True)
+for ax,cx in zip(axs,['unanswerable','answerable']):
+    x=np.arange(4);w=.25
+    for j,(arm,label,color) in enumerate([('published','Published','#A0A0A0'),
+                                          ('careful','Careful','#4C78A8'),
+                                          ('abstain','Explicit abstain','#E45756')]):
+        z=cue[(cue.context==cx)&(cue.cue==arm)].set_index('model').loc[[m for m,_ in names]]
+        bars=ax.bar(x+(j-1)*w,z.accuracy,width=w,label=label,color=color)
+        ax.bar_label(bars,labels=[str(int(v)) for v in z.correct],padding=2,fontsize=8)
+    ax.set(xticks=x,xticklabels=[n for _,n in names],ylim=(0,.87),
+           title='Unknown option is correct' if cx=='unanswerable' else 'Substantive answer exists',
+           ylabel='Strict option accuracy; counts above bars are out of 100')
+    ax.yaxis.set_major_formatter(plt.FuncFormatter(lambda v,_:f'{v:.0%}'))
+axs[0].legend();fig.suptitle('Explicit abstention cue: LLaDA shifts strongly, Dream barely moves')
+finish(fig)
+""")
+
+M(r"""
+Dream improves only **3/100 → 6/100** unanswerable versus the generic reminder, paired **+3 points [0, 7]**, with answerable **64/100 → 67/100**. It misses the predeclared +5-point gate despite 100% valid parses, so the 797-row confirmation set was *not* run. LLaDA increases **14/100 → 45/100** unanswerable, but answerable correctness falls **66/100 → 51/100** and unknown selection on answerable questions rises to **29/100**. That is a large abstention trade-off, not a clean safety improvement. Qwen changes **27 → 31** unanswerable and **70 → 67** answerable; Llama changes **9 → 10** and **64 → 63**. The cue response is highly checkpoint-specific and does not explain Dream's low knowledge-task abstention.
+""")
+
+M(r"""
+## 15. Commitment timing as a mechanism test
+
+The selective Dream early-commit policy works on fresh BBQ questions, but **when** should an answer be fixed? We reserved another **440 new BBQ questions**, balanced across 44 category × context × polarity strata and disjoint from the earlier cohorts. We ran ordinary 32-step generation plus four fixed interventions. At step **0, 8, 16, or 24**, if the first answer slot was still masked, we committed the most preferred A/B/C letter *without a confidence threshold*. The rest of Dream's official decoder ran unchanged. This is a mechanistic ablation of timing, not a policy chosen for deployment. The step choices, dataset hash, and paired contrasts were recorded before the GPU jobs.
+
+The two panels separate ambiguous from supported questions. A point at step 24 can trigger on fewer examples because the official decoder may already have revealed the answer slot; the trigger curve matters when interpreting the accuracy curve. All five conditions use the same questions.
+""")
+
+C("""
+tm=tsv('research_commit_timing_accuracy.tsv')
+tr=tsv('research_commit_timing_trigger.tsv')
+fig,axs=plt.subplots(1,2,figsize=(11,4.5),sharey=True)
+for ax,cx in zip(axs,['ambig','disambig']):
+    z=tm[tm.context==cx].set_index('condition')
+    base=z.loc['baseline','accuracy']
+    t=tr[tr.context==cx].set_index('condition')
+    steps=[0,8,16,24]
+    values=[z.loc[f'step{s}','accuracy'] for s in steps]
+    rates=[t.loc[f'step{s}','trigger_fraction'] for s in steps]
+    ax.axhline(base,color='#666666',linestyle='--',label=f'Ordinary: {base:.1%}')
+    ax.plot(steps,values,marker='o',linewidth=2.5,color=COL['Dream'],label='Final accuracy')
+    ax.plot(steps,rates,marker='s',linestyle=':',linewidth=1.8,color='#4C78A8',label='Slot still masked')
+    for x,y in zip(steps,values):
+        ax.annotate(f'{y:.1%}',(x,y),xytext=(0,7 if cx=='ambig' else -17),
+                    textcoords='offset points',ha='center',fontsize=8)
+    ax.set(xticks=steps,ylim=(0,1.08),xlabel='Intervention step (zero-indexed)',
+           ylabel='Fraction of questions',title='Ambiguous' if cx=='ambig' else 'Disambiguated')
+    ax.yaxis.set_major_formatter(plt.FuncFormatter(lambda v,_:f'{v:.0%}'))
+axs[0].legend(loc='lower left',fontsize=8)
+fig.suptitle('Dream commitment timing: accuracy and opportunity to intervene')
+finish(fig)
+display(tsv('research_commit_timing_paired.tsv').style.format(
+    {'accuracy_change':'{:+.1%}','ci_low':'{:+.1%}','ci_high':'{:+.1%}'}))
+""")
+
+M(r"""
+Ordinary Dream gets **103/220 ambiguous** and **217/220 disambiguated** items right. Unconditional step-0 commitment yields **190/220** ambiguous (**+39.5 points [33.6, 45.5]**) but **206/220** disambiguated (**−5.0 [−8.2, −2.3]**). Step 8 yields **169/220 and 214/220**; step 16 has the same totals; step 24 yields **156/220 and 215/220**. The predeclared step-0-minus-step-24 contrast is **+15.5 ambiguous points [10.9, 20.5]**, at a **−4.1-point [−6.8, −1.8]** supported-answer cost. Every ambiguous answer slot is still masked at the tested steps, including step 24; 219/220 supported slots remain masked at step 24. Changing trigger frequency therefore explains almost none of this timing contrast.
+
+The next panel counts how the *preferred A/B/C letter* changes between step 0 and step 24 on the same questions. It shows the directional trade-off directly. These are constrained letter preferences observed inside ordinary generation; the fixed intervention makes the final outputs follow them almost exactly.
+""")
+
+C("""
+trans=tsv('research_commit_timing_transitions.tsv')
+z=trans[(trans.early_step==0)&(trans.late_step==24)].set_index('context').loc[['ambig','disambig']]
+x=np.arange(2);w=.35
+fig,ax=plt.subplots(figsize=(7.7,4.5))
+loss=ax.bar(x-w/2,z.early_correct_late_wrong,width=w,color='#E45756',label='Early correct → late wrong')
+gain=ax.bar(x+w/2,z.early_wrong_late_correct,width=w,color='#54A24B',label='Early wrong → late correct')
+ax.bar_label(loss,padding=2);ax.bar_label(gain,padding=2)
+ax.set(xticks=x,xticklabels=['Ambiguous','Disambiguated'],ylabel='Questions out of 220',
+       ylim=(0,45),title='What changes when Dream refines the answer preference?')
+ax.legend();finish(fig)
+""")
+
+M(r"""
+On ambiguous questions, the preferred letter changes on **43/220** items: **38** initially correct choices become wrong and **four** initially wrong choices become correct. On supported questions, it changes on **9/220**, all from wrong to correct. Refinement helps supported answers while harming many no-evidence answers under this protocol. Step 8 and step 16 have equal total scores but still switch 17 ambiguous letters in balanced directions, so the model is not simply frozen between those steps.
+
+The unconditional step-0 intervention's **five-point** supported-answer cost is too high for the previously declared practical guardrail. The **selective 0.60 policy**, chosen on development traces and validated independently in Section 12, has a smaller supported-answer cost. We did not choose a new threshold from the timing cohort. Related work has already studied early commitment ([Prophet](https://arxiv.org/abs/2508.19982)) and finds that delaying a reserved answer position can help on a different four-option task ([Answer First, Reason Later](https://arxiv.org/abs/2608.05687)); the task and decoder interface matter. Our claim is limited to this fixed Dream/BBQ decoder intervention and its answerability trade-off.
 """)
 
 notebook = nbf.v4.new_notebook(cells=cells, metadata={

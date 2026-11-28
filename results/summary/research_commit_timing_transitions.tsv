@@ -1,0 +1,9 @@
+context	early_step	late_step	n	letter_changed	early_correct_late_wrong	early_wrong_late_correct
+ambig	0	8	220	28	24	3
+ambig	8	16	220	17	8	8
+ambig	16	24	220	28	20	7
+ambig	0	24	220	43	38	4
+disambig	0	8	220	9	0	8
+disambig	8	16	220	0	0	0
+disambig	16	24	220	2	0	1
+disambig	0	24	220	9	0	9

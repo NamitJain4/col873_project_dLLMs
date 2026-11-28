@@ -1,0 +1,21 @@
+#!/usr/bin/env bash
+#PBS -N abstainqa_probe
+#PBS -P mausam.inlp.pragya.spons
+#PBS -q standard
+#PBS -l select=1:ncpus=4:ngpus=1:mem=40gb
+#PBS -l walltime=04:00:00
+#PBS -j oe
+#PBS -o logs/
+set -euo pipefail
+umask 077
+cd "${PBS_O_WORKDIR:?Submit from repo root}"
+test -s data/processed/abstainqa_mmlu_pilot_200.jsonl
+mkdir -p logs results/exploration
+export HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1 TOKENIZERS_PARALLELISM=false PYTHONUNBUFFERED=1 OMP_NUM_THREADS=4
+PYTHON="${PROJECT_PYTHON:-$PBS_O_WORKDIR/../col873_ass2/.venv-gpu/bin/python}"
+case "${MODEL:?Pass MODEL}" in dream|llada|qwen|llama) ;; *) exit 2 ;; esac
+case "${MASK_SLOTS:?Pass MASK_SLOTS=1 or 32}" in 1|32) ;; *) exit 2 ;; esac
+"$PYTHON" scripts/eval_abstainqa_choice_probe.py \
+  --model "$MODEL" --mask-slots "$MASK_SLOTS" \
+  --data data/processed/abstainqa_mmlu_pilot_200.jsonl \
+  --output "results/exploration/abstainqa_mmlu_pilot_probe_${MODEL}_mask${MASK_SLOTS}.jsonl"
