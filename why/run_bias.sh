@@ -9,6 +9,6 @@ for m in dream_base qwen_base llada_base dream_instruct llada_instruct qwen_inst
     [[ -f results/$m.meta.json ]] && continue
     if [[ $m == qwen_instruct ]]; then until grep -q '^DONE' logs/download_qwen_instruct.log; do sleep 120; done; fi
     echo "$(date) $m"
-    CUDA_VISIBLE_DEVICES=$gpu ../cyclic_pilot/.venv/bin/python bias_scoring.py --model $m > logs/$m.log 2>&1 || echo "$(date) FAILED $m"
+    CUDA_VISIBLE_DEVICES=$gpu ../cyclic_pilot/.venv/bin/python bias_scoring.py --model $m --batch 64 > logs/$m.log 2>&1 || echo "$(date) FAILED $m"
 done
 echo "$(date) bias done"

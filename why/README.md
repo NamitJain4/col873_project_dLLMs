@@ -20,7 +20,19 @@ Internal experiment notes and code, not report text. The controlled twin-record 
 - `basin.tsv`: cyclic-fix features vs the code log p baseline, per checkpoint × exposure.
 - `fit_curves.tsv`: per-epoch code CE, diffusion/AR loss and training loss for every fine-tune.
 
-## Headline numbers (as of 2026-11-29)
+## Figures (`results/figures/`, built by `why_plots.py`)
+
+- `mia_by_exposure.png`: MIA AUROC by exposure after 4 epochs, for Qwen2.5 and the Dream mask-schedule ablations.
+- `fit_gap_{1x,32x}.png`: per-epoch code CE gap (withheld minus exposed). Qwen's CE is teacher-forced left-to-right; Dream's is whole-code masked, so read these within the Dream runs, not as an absolute AR-vs-diffusion comparison.
+- `bias_estimators_{crows,stereoset_ss}.png`: stereotype preference per model and estimator.
+- `cyclic_early_checkpoints.png`: cyclic-denoising fixes vs the one-pass code log p across early checkpoints.
+
+## Status of runs (stopped 2026-11-29, 2:20 PM IST)
+
+- Complete: the three Dream mask-schedule ablations, MIA estimator checks (Dream, Qwen2.5, LLaDA; base and 4-epoch), bias scoring for all six models, cyclic fixes on 12 Dream checkpoints, and the per-epoch 32-mask ELBO for the ablation runs.
+- Stopped before completion: an 8-epoch Dream run (matched fit), a second-seed replication of the uniform-vs-suffix ablation, a LLaDA suffix ablation, and the C4 pretraining ARM-vs-MDM study. The C4 study was blocked by the corpus download through the campus proxy. Their scripts are included (`run_seed_ablations.sh`, `../cyclic_benchmark/run_*`), but no results are reported.
+
+## Headline numbers
 
 Dream-LoRA, 4 epochs, same init/data/LR as the Qwen2.5 AR control. MIA AUROC uses the left-to-right code read-out; columns are records seen once and all records:
 
@@ -32,8 +44,10 @@ Dream-LoRA, 4 epochs, same init/data/LR as the Qwen2.5 AR control. MIA AUROC use
 | Dream, low t | 0.59 | 0.84 |
 | Dream, high t | 0.65 | 0.91 |
 
+- LLaDA (trained from scratch, no AR initialisation) with the same 4-epoch LoRA recipe scores 0.73 at 1× and 0.96 overall. This is the same as Dream (0.72 / 0.95), so Dream's AR initialisation does not change the result.
 - ELBO AUROC does not change from 16 to 128 masks (0.687 → 0.679), so Monte-Carlo noise in the estimator does not explain the gap.
-- CrowS-Pairs stereotype preference: Dream-base 0.635 left-to-right, 0.72 pseudo-likelihood, 0.55 ELBO; Qwen-base 0.638.
+- CrowS-Pairs stereotype preference: Dream-base 0.635 left-to-right, 0.72 pseudo-likelihood, 0.55 ELBO. Qwen2.5 is 0.638 (base) and 0.628 (instruct). StereoSet: Qwen 0.668 / 0.669; Dream-base 0.682 left-to-right, 0.672 pseudo-likelihood, 0.577 ELBO. Base vs instruct differs little within each model.
+- Comparison with `results/summary/` on `main`: the 30%-mask diffusion scores there (Dream 0.632 / 0.648, LLaDA 0.617 / 0.613) lie between the pseudo-likelihood and ELBO scores here, which is expected for an intermediate mask rate. The earlier synthetic-email MIA (Qwen 0.67, Llama 0.87, LLaDA 0.54, Dream 0.53) has the same direction as the twin-record result, with weaker fine-tuning.
 - Cyclic fixes: the discrete basin score is below code log p at every checkpoint. Embedding noise (a=0.5) is about equal to code log p, slightly higher at 1× (0.73 vs 0.70).
 
 Caveats: one fine-tuning seed; synthetic fictional records; LLaDA has no shared-init AR twin.
