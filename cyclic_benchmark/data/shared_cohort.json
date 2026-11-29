@@ -1,0 +1,158 @@
+{
+  "dataset": "Salesforce/wikitext",
+  "config": "wikitext-103-raw-v1",
+  "split": "validation",
+  "revision": "b08601e04326c79dfdd32d625aee71d232d685c3",
+  "parquet_sha256": "204929b7ff9d6184953f867dedb860e40aa69c078fc1e54b3baaa8fb28511c4c",
+  "rule": "first 16 distinct non-heading lines (stripped) with 16-48 content tokens under both tokenizers",
+  "tokenizer_revisions": {
+    "llada": "0f2787f2d87eac5eed8a087d5ecd24277e6255b2",
+    "dream": "6572adb5535263e4d1a337b56942ba48b6dee2a9"
+  },
+  "passages": [
+    {
+      "id": "wiki-val-11",
+      "row_index": 11,
+      "text": "The rostrum of H. americanus bears one or more spines on the underside , which are lacking in H. gammarus .",
+      "token_counts": {
+        "llada": 29,
+        "dream": 29
+      }
+    },
+    {
+      "id": "wiki-val-12",
+      "row_index": 12,
+      "text": "The spines on the claws of H. americanus are red or red @-@ tipped , while those of H. gammarus are white or white @-@ tipped .",
+      "token_counts": {
+        "llada": 37,
+        "dream": 37
+      }
+    },
+    {
+      "id": "wiki-val-13",
+      "row_index": 13,
+      "text": "The underside of the claw of H. americanus is orange or red , while that of H. gammarus is creamy white or very pale red .",
+      "token_counts": {
+        "llada": 31,
+        "dream": 31
+      }
+    },
+    {
+      "id": "wiki-val-29",
+      "row_index": 29,
+      "text": "The diet of H. gammarus mostly consists of other benthic invertebrates . These include crabs , molluscs , sea urchins , starfish and polychaete worms .",
+      "token_counts": {
+        "llada": 40,
+        "dream": 42
+      }
+    },
+    {
+      "id": "wiki-val-37",
+      "row_index": 37,
+      "text": "Aquaculture systems for H. gammarus are under development , and production rates are still very low .",
+      "token_counts": {
+        "llada": 21,
+        "dream": 22
+      }
+    },
+    {
+      "id": "wiki-val-44",
+      "row_index": 44,
+      "text": "The common name for H. gammarus preferred by the Food and Agriculture Organization is \" European lobster \" , but the species is also widely known as the \" common lobster \" .",
+      "token_counts": {
+        "llada": 36,
+        "dream": 36
+      }
+    },
+    {
+      "id": "wiki-val-166",
+      "row_index": 166,
+      "text": "1 East End Historic District — roughly bounded by 18th St , 11th Ave , 14th St , 14th Ave , 5th St , and 17th Ave .",
+      "token_counts": {
+        "llada": 45,
+        "dream": 45
+      }
+    },
+    {
+      "id": "wiki-val-167",
+      "row_index": 167,
+      "text": "2 Highlands Historic District — roughly bounded by 15th St , 34th Ave , 19th St , and 36th Ave .",
+      "token_counts": {
+        "llada": 33,
+        "dream": 33
+      }
+    },
+    {
+      "id": "wiki-val-168",
+      "row_index": 168,
+      "text": "3 Meridian Downtown Historic District — runs from the former Gulf , Mobile and Ohio Railroad north to 6th St between 18th and 26th Ave , excluding Ragsdale Survey Block 71 .",
+      "token_counts": {
+        "llada": 44,
+        "dream": 45
+      }
+    },
+    {
+      "id": "wiki-val-169",
+      "row_index": 169,
+      "text": "4 Meridian Urban Center Historic District — roughly bounded by 21st and 25th Aves , 6th St , and the railroad .",
+      "token_counts": {
+        "llada": 31,
+        "dream": 32
+      }
+    },
+    {
+      "id": "wiki-val-170",
+      "row_index": 170,
+      "text": "5 Union Station Historic District — roughly bounded by 18th and 19th Aves , 5th St , and the railroad .",
+      "token_counts": {
+        "llada": 30,
+        "dream": 30
+      }
+    },
+    {
+      "id": "wiki-val-171",
+      "row_index": 171,
+      "text": "6 Merrehope Historic District — roughly bounded by 33rd Ave , 30th Ave , 14th St , and 8th St.",
+      "token_counts": {
+        "llada": 34,
+        "dream": 34
+      }
+    },
+    {
+      "id": "wiki-val-172",
+      "row_index": 172,
+      "text": "7 Mid @-@ Town Historic District — roughly bounded by 23rd Ave , 15th St , 28th Ave , and 22nd St.",
+      "token_counts": {
+        "llada": 37,
+        "dream": 37
+      }
+    },
+    {
+      "id": "wiki-val-173",
+      "row_index": 173,
+      "text": "8 Poplar Springs Road Historic District — roughly bounded by 29th St , 23rd Ave , 22nd St , and 29th Ave .",
+      "token_counts": {
+        "llada": 36,
+        "dream": 36
+      }
+    },
+    {
+      "id": "wiki-val-174",
+      "row_index": 174,
+      "text": "9 West End Historic District — roughly bounded by 7th St , 28th Ave , Shearer 's Branch , and 5th St.",
+      "token_counts": {
+        "llada": 32,
+        "dream": 32
+      }
+    },
+    {
+      "id": "wiki-val-183",
+      "row_index": 183,
+      "text": "The United States Postal Service operates the Meridian , North Meridian , and the West Meridian Station post offices .",
+      "token_counts": {
+        "llada": 20,
+        "dream": 23
+      }
+    }
+  ]
+}
